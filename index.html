@@ -1526,6 +1526,21 @@
                     );
                 }
 
+                // 確保直衝補給站的路線上有攔阻物（不會無腦直衝過關）
+                const midT = 0.42 + Math.random() * 0.2;
+                const blockX = sx + (tx - sx) * midT;
+                const blockY = sy + (ty - sy) * midT;
+                const blockR = 1.25 + Math.min(0.45, stageNum * 0.05);
+                if (stageNum >= 2 && Math.hypot(blockX - sx, blockY - sy) > blockR + 2.5 && Math.hypot(blockX - tx, blockY - ty) > blockR + 2.5) {
+                    if (isClearOfObstacles(blockX, blockY, blockR)) {
+                        if (stageNum % 3 === 0) {
+                            nebulas.push({ x: blockX, y: blockY, r: Math.max(2.0, blockR + 0.8) });
+                        } else {
+                            asteroids.push({ x: blockX, y: blockY, r: blockR });
+                        }
+                    }
+                }
+
                 // 隨機小行星
                 const astCount = Math.min(5, 1 + Math.floor(stageNum * 0.5));
                 for (let i = 0; i < astCount; i++) {
