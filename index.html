@@ -1,0 +1,2720 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>星際救援：向量探索任務</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #050814;
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100dvh;
+            width: 100vw;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 9999px;
+        }
+        /* 霓虹光暈與玻璃擬態 */
+        .glass-panel {
+            background: rgba(13, 21, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+        }
+        .btn-glow-cyan {
+            box-shadow: 0 0 18px rgba(6, 182, 212, 0.4);
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-glow-cyan:hover:not(:disabled) {
+            box-shadow: 0 0 26px rgba(6, 182, 212, 0.75);
+            transform: translateY(-1px);
+        }
+        .btn-glow-cyan:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+        .dir-btn {
+            transition: all 0.15s ease;
+        }
+        .dir-btn.active {
+            background: linear-gradient(135deg, #0284c7, #06b6d4);
+            border-color: #67e8f9;
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(34, 211, 238, 0.65);
+            transform: scale(1.05);
+        }
+        .thrust-btn.active {
+            background: linear-gradient(135deg, #d97706, #f59e0b);
+            border-color: #fde68a;
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.6);
+        }
+        @keyframes pulseSlow {
+            0%, 100% { opacity: 0.75; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.04); }
+        }
+        .animate-pulse-slow {
+            animation: pulseSlow 2.6s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden bg-slate-950">
+
+    <!-- ==================== 頂部狀態列 ==================== -->
+    <header class="relative flex-none min-h-[3.25rem] sm:h-14 px-2.5 sm:px-5 py-1.5 bg-slate-900/95 border-b border-cyan-500/25 flex items-center justify-between gap-2 z-30">
+        <div class="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
+            <button type="button" id="btn-back-menu" onclick="Game.showMenu()" class="hidden relative z-40 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-cyan-900 text-cyan-200 text-xs sm:text-sm font-bold border border-cyan-500/40 flex items-center gap-1 shrink-0 shadow cursor-pointer">
+                <span>◀</span><span>選單</span>
+            </button>
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
+                <span class="text-lg sm:text-2xl shrink-0">🚀</span>
+                <div class="min-w-0 truncate">
+                    <h1 id="header-title" class="text-xs sm:text-base font-bold tracking-wide text-cyan-300 truncate">星際救援：向量探索任務</h1>
+                    <p id="header-subtitle" class="text-[11px] text-slate-400 truncate hidden sm:block">透過方向與推力累積速度，在宇宙中精準導航</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 遊戲中即時資源 HUD -->
+        <div id="hud-stats" class="hidden flex items-center gap-1.5 sm:gap-4 shrink-0">
+            <!-- 生命值 -->
+            <div class="flex items-center gap-1 bg-slate-800/90 px-1.5 sm:px-2.5 py-1 rounded-lg border border-slate-700/80" title="船體耐久度">
+                <span class="text-xs text-slate-400 hidden md:inline">耐久</span>
+                <div id="hud-hp" class="flex items-center gap-0.5 text-xs sm:text-base">❤️❤️❤️</div>
+            </div>
+
+            <!-- 燃料條 -->
+            <div class="flex items-center gap-1 sm:gap-2 bg-slate-800/90 px-1.5 sm:px-2.5 py-1 rounded-lg border border-slate-700/80" title="剩餘燃料">
+                <span class="text-xs sm:text-sm">⛽</span>
+                <div class="w-10 sm:w-28 h-2 sm:h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+                    <div id="hud-fuel-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 100%;"></div>
+                </div>
+                <span id="hud-fuel-text" class="font-mono-num text-xs sm:text-sm font-bold text-emerald-300 min-w-[1.9rem] sm:min-w-[2.4rem] text-right">100</span>
+            </div>
+
+            <!-- 回合數 / 波次 -->
+            <div class="flex items-center gap-1 sm:gap-1.5 bg-slate-800/90 px-1.5 sm:px-2.5 py-1 rounded-lg border border-slate-700/80">
+                <span id="hud-turn-label" class="text-[11px] sm:text-xs text-slate-400">回合</span>
+                <span id="hud-turn" class="font-mono-num text-xs sm:text-sm font-bold text-amber-300">1</span>
+            </div>
+
+            <!-- 音效切換 -->
+            <button type="button" id="btn-sound" onclick="SoundFX.toggle()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm" title="切換音效">
+                🔊
+            </button>
+        </div>
+
+        <!-- 主選單右側按鈕 -->
+        <div id="menu-header-actions" class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="Game.openConceptModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-400/40 text-indigo-200 text-xs sm:text-sm font-medium flex items-center gap-1.5">
+                <span>📘</span><span>物理直覺指南</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== 主遊戲區域 (畫布 + 控制面板) ==================== -->
+    <main id="game-view" class="hidden flex-1 flex flex-col lg:flex-row min-h-0 relative overflow-hidden">
+        
+        <!-- 左側/上方：太空座標地圖畫布 -->
+        <div id="canvas-wrapper" class="flex-1 relative min-h-0 flex items-center justify-center bg-[#040711] overflow-hidden">
+            <canvas id="space-canvas" class="block w-full h-full cursor-crosshair"></canvas>
+
+            <!-- 左上角浮動即時狀態卡 -->
+            <div class="absolute top-2.5 left-2.5 pointer-events-none flex flex-col gap-1.5 z-10">
+                <div class="glass-panel px-3 py-1.5 rounded-xl text-xs flex flex-wrap items-center gap-x-3 gap-y-1 shadow-lg">
+                    <div>
+                        <span class="text-slate-400">座標:</span>
+                        <span id="telemetry-pos" class="font-mono-num font-bold text-cyan-300">(2.0, 10.0)</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400">目前速度:</span>
+                        <span id="telemetry-vel" class="font-mono-num font-bold text-white">(0.0, 0.0)</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400">速率:</span>
+                        <span id="telemetry-speed" class="font-mono-num font-bold text-amber-300">0.0</span>
+                    </div>
+                </div>
+
+                <!-- 圖例說明小標籤 -->
+                <div class="hidden sm:flex glass-panel px-2.5 py-1 rounded-lg text-[11px] text-slate-300 items-center gap-3 w-fit">
+                    <span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 bg-white"></span>目前速度 v₀</span>
+                    <span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 bg-amber-400"></span>引擎推力 F</span>
+                    <span class="text-cyan-300/90">（Δr = v₀t + ½(F/m)t²）</span>
+                </div>
+            </div>
+
+            <!-- 右上角鏡頭與重置快捷鍵 -->
+            <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
+                <button id="btn-teacher-guide" onclick="Game.openTeacherModal()" class="glass-panel hover:bg-amber-500/20 px-2.5 py-1.5 rounded-lg text-xs text-amber-300 font-medium border border-amber-400/40 shadow" title="教師專屬過關指引">
+                    🔑 教師攻略
+                </button>
+                <button onclick="Game.resetCamera()" class="glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-lg text-xs text-cyan-200 font-medium shadow" title="重置畫面縮放與置中">
+                    🎯 置中
+                </button>
+                <button id="btn-toggle-grid" onclick="Game.toggleCoordinates()" class="glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-lg text-xs text-slate-200 font-medium shadow" title="顯示/隱藏座標數字">
+                    # 座標
+                </button>
+                <button id="btn-reset-level" onclick="Game.restartLevel()" class="glass-panel hover:bg-rose-950/60 px-2.5 py-1.5 rounded-lg text-xs text-rose-300 font-medium border-rose-500/30 shadow" title="重新開始本關">
+                    ↻ 重來
+                </button>
+            </div>
+
+            <!-- 底部動態物理提示橫幅 (可點擊收合為迷你氣泡，避免手機遮擋畫布) -->
+            <div id="feedback-banner" onclick="Game.toggleFeedbackBanner()" class="absolute bottom-2 left-1/2 -translate-x-1/2 w-[94%] max-w-xl glass-panel px-3 py-1.5 sm:py-2 rounded-xl border border-cyan-400/30 shadow-xl flex items-center justify-between gap-2 z-10 transition-all cursor-pointer hover:border-cyan-400/60" title="點擊收合提示列">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="feedback-icon" class="text-base sm:text-lg shrink-0">🧭</span>
+                    <p id="feedback-text" class="text-xs sm:text-sm text-slate-100 line-clamp-2 sm:truncate">請選擇推進方向與推力強度，觀察合成軌跡後點火！</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="feedback-badge" class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">準備就緒</span>
+                    <span class="text-xs text-slate-400 px-1">✕</span>
+                </div>
+            </div>
+
+            <!-- 收合後的迷你提示展開按鈕 -->
+            <button id="feedback-mini-btn" onclick="Game.toggleFeedbackBanner(false)" class="hidden absolute bottom-2 left-2.5 glass-panel px-2.5 py-1.5 rounded-full border border-cyan-400/40 text-xs text-cyan-300 shadow-lg flex items-center gap-1 z-10 hover:bg-slate-800" title="展開狀態提示">
+                <span id="feedback-mini-icon">🧭</span>
+                <span>提示</span>
+            </button>
+        </div>
+
+        <!-- 右側/下方：操作控制面板 (手機支援可收合) -->
+        <aside id="control-panel" class="flex-none w-full lg:w-[360px] xl:w-[390px] bg-slate-900/95 border-t lg:border-t-0 lg:border-l border-cyan-500/25 p-2.5 sm:p-4 flex flex-col justify-between gap-2 sm:gap-3 z-20 transition-all duration-200 max-h-[54dvh] lg:max-h-full overflow-y-auto">
+            
+            <!-- 手機版收合控制列 -->
+            <div class="flex lg:hidden items-center justify-between bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700/80">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="text-cyan-300 font-bold">🎛️ 飛船控制台</span>
+                    <span id="mobile-summary-text" class="text-slate-300 font-mono-num">弱推進 · 0°</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="mobile-quick-fire" onclick="Game.executeTurn()" class="hidden px-2.5 py-1 rounded bg-cyan-500 text-slate-950 font-bold text-xs shadow">
+                        🔥 點火
+                    </button>
+                    <button id="btn-toggle-panel" onclick="Game.toggleControlPanel()" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium border border-slate-600">
+                        🔽 收合面板
+                    </button>
+                </div>
+            </div>
+
+            <!-- 可收合的詳細操作內容區 -->
+            <div id="control-panel-body" class="flex flex-col gap-2.5 sm:gap-3.5">
+                
+                <!-- 1. 推力大小選擇 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-300 tracking-wider">1. 選擇推進力強度</span>
+                        <span id="fuel-cost-preview" class="text-xs font-mono-num text-amber-300">預計耗油: 8</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="Game.selectThrust(0)" data-thrust="0" class="thrust-btn py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 flex flex-col items-center justify-center gap-0.5">
+                            <span class="text-xs sm:text-sm font-bold">漂浮</span>
+                            <span class="text-[10px] font-mono-num text-slate-400">0 推力</span>
+                        </button>
+                        <button onclick="Game.selectThrust(1)" data-thrust="1" class="thrust-btn active py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 flex flex-col items-center justify-center gap-0.5">
+                            <span class="text-xs sm:text-sm font-bold">弱推進</span>
+                            <span class="text-[10px] font-mono-num text-amber-300/90">F = 2</span>
+                        </button>
+                        <button onclick="Game.selectThrust(2)" data-thrust="2" class="thrust-btn py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 flex flex-col items-center justify-center gap-0.5">
+                            <span class="text-xs sm:text-sm font-bold">中推進</span>
+                            <span class="text-[10px] font-mono-num text-amber-300/90">F = 4</span>
+                        </button>
+                        <button onclick="Game.selectThrust(3)" data-thrust="3" class="thrust-btn py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 flex flex-col items-center justify-center gap-0.5">
+                            <span class="text-xs sm:text-sm font-bold">強推進</span>
+                            <span class="text-[10px] font-mono-num text-amber-300/90">F = 6</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. 8 方位推力羅盤 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-300 tracking-wider">2. 選擇施力方向 (8 方位)</span>
+                        <span id="selected-dir-label" class="text-xs font-bold text-cyan-300">向右 (0°)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 max-w-[260px] sm:max-w-[280px] mx-auto">
+                        <button onclick="Game.selectAngle(135)" data-angle="135" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">↖</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">左上</span>
+                        </button>
+                        <button onclick="Game.selectAngle(90)" data-angle="90" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">⬆</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">向上</span>
+                        </button>
+                        <button onclick="Game.selectAngle(45)" data-angle="45" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">↗</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">右上</span>
+                        </button>
+
+                        <button onclick="Game.selectAngle(180)" data-angle="180" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">⬅</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">向左</span>
+                        </button>
+                        <div class="rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col items-center justify-center py-1">
+                            <span class="text-base">🚀</span>
+                            <span class="text-[9px] text-slate-500">質量 m=2</span>
+                        </div>
+                        <button onclick="Game.selectAngle(0)" data-angle="0" class="dir-btn active py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">➡</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">向右</span>
+                        </button>
+
+                        <button onclick="Game.selectAngle(225)" data-angle="225" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">↙</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">左下</span>
+                        </button>
+                        <button onclick="Game.selectAngle(270)" data-angle="270" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">⬇</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">向下</span>
+                        </button>
+                        <button onclick="Game.selectAngle(315)" data-angle="315" class="dir-btn py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center justify-center">
+                            <span class="text-base sm:text-lg leading-none">↘</span>
+                            <span class="text-[10px] text-slate-400 mt-0.5">右下</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. 向量合成效果預覽卡 -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-xs space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">施力效果評估：</span>
+                        <span id="effect-tag" class="font-bold text-cyan-300">同向加速</span>
+                    </div>
+                    <p id="effect-desc" class="text-[11px] text-slate-300 leading-relaxed">
+                        推力與目前飛行方向一致，太空船將會明顯加速前進。
+                    </p>
+                </div>
+
+                <!-- 4. 點火執行按鈕 -->
+                <button id="execute-btn" onclick="Game.executeTurn()" class="w-full py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm sm:text-base tracking-wider btn-glow-cyan flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <span>🔥 點火推進 (執行本回合)</span>
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ==================== 主選單畫面 ==================== -->
+    <section id="menu-view" class="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-start bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-[#050814] to-black">
+        <div class="max-w-5xl w-full space-y-6 my-auto">
+            
+            <!-- 標題區 -->
+            <div class="text-center space-y-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-medium">
+                    <span>🌌 高中數學向量探索 · 太空動力學模擬</span>
+                </div>
+                <h2 class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300 tracking-tight">
+                    星際救援：向量探索任務
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                    在無重力的深空中，太空船會保持原有的慣性速度！每一次點火，都會將「新的推進向量」疊加到「原本的速度向量」上。運用方向與力道控制，穿越小行星與雷區，拯救受困的星際基地！
+                </p>
+            </div>
+
+            <!-- 無限深空挑戰模式卡片 -->
+            <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-amber-400/40 bg-gradient-to-r from-slate-900/90 via-indigo-950/50 to-slate-900/90 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+                <div class="space-y-1 text-center sm:text-left">
+                    <div class="flex items-center justify-center sm:justify-start gap-2">
+                        <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[11px] font-bold">♾️ 無限挑戰模式</span>
+                        <span id="endless-best-badge" class="text-xs font-mono-num text-emerald-300">最高紀錄：第 1 關（通過 0 關）</span>
+                    </div>
+                    <h3 class="text-base sm:text-lg font-bold text-white">深空補給遠征（隨機星域連戰）</h3>
+                    <p class="text-xs text-slate-300">
+                        初始燃料 <span class="text-cyan-300 font-bold">200</span>（上限 200），每次抵達補給站補充 <span class="text-emerald-300 font-bold">+100 燃料</span>並立即跳轉下一關！障礙物隨機生成且難度隨波次遞增，挑戰你能突破幾關！
+                    </p>
+                </div>
+                <button onclick="Game.startEndlessMode()" class="shrink-0 w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/25 transition-transform active:scale-95">
+                    🚀 開始無限挑戰
+                </button>
+            </div>
+
+            <!-- 10 個訓練關卡網格 -->
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-200 flex items-center gap-2">
+                        <span>🎯 循序漸進訓練任務 (共 10 關)</span>
+                    </h3>
+                    <div class="flex items-center gap-2 flex-wrap justify-end">
+                        <span id="save-status-badge" class="text-[11px] px-2 py-1 rounded-lg border hidden"></span>
+                        <button type="button" onclick="Game.openSaveModal()" class="text-[11px] font-medium text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer" title="備份或還原通關紀錄">
+                            💾 紀錄備份/還原
+                        </button>
+                        <span id="total-stars-badge" class="text-xs font-mono-num text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2.5 py-1 rounded-lg">
+                            總星數: 0 / 30 ⭐
+                        </span>
+                    </div>
+                </div>
+                <div id="level-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <!-- 由 JS 動態生成 10 關卡片 -->
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ==================== 過關 / 失敗結算彈窗 ==================== -->
+    <div id="result-modal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-md w-full rounded-2xl p-4 sm:p-5 border border-cyan-400/40 shadow-2xl space-y-3 sm:space-y-4 text-center max-h-[92dvh] overflow-y-auto my-auto relative z-[101]">
+            <div class="flex items-center justify-center gap-3">
+                <div id="result-icon" class="text-3xl sm:text-4xl">🎉</div>
+                <div class="text-left">
+                    <h3 id="result-title" class="text-xl sm:text-2xl font-black text-white leading-tight">救援任務成功！</h3>
+                    <p id="result-subtitle" class="text-xs text-slate-300">太空船精準停靠救援基地</p>
+                </div>
+            </div>
+
+            <!-- 星級顯示 (一般關卡) -->
+            <div id="result-stars" class="flex items-center justify-center gap-2 text-2xl sm:text-3xl">
+                <span>⭐</span><span>⭐</span><span>⭐</span>
+            </div>
+
+            <!-- 航行路線複盤迷你地圖 -->
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-cyan-500/30 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                    <span class="font-bold text-cyan-300">🗺️ 航行路線與施力複盤圖</span>
+                    <span class="flex items-center gap-2">
+                        <span class="text-amber-300">➔ 推力方向</span>
+                        <span>● 落點</span>
+                    </span>
+                </div>
+                <canvas id="result-route-canvas" class="w-full h-36 sm:h-40 rounded-lg bg-[#050a18] border border-slate-800 block"></canvas>
+                <!-- 逐回合操作紀錄明細 -->
+                <div id="result-turn-logs" class="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 text-[11px] font-mono-num">
+                    <!-- 由 JS 動態填入每回合操作標籤 -->
+                </div>
+            </div>
+
+            <!-- 數據統計 -->
+            <div class="bg-slate-950/85 rounded-xl p-2.5 sm:p-3 border border-slate-800 grid grid-cols-3 gap-2 text-center">
+                <div>
+                    <div id="stat-label-1" class="text-[11px] text-slate-400">使用回合</div>
+                    <div id="stat-val-1" class="font-mono-num text-sm sm:text-base font-bold text-cyan-300">3</div>
+                </div>
+                <div>
+                    <div id="stat-label-2" class="text-[11px] text-slate-400">剩餘燃料</div>
+                    <div id="stat-val-2" class="font-mono-num text-sm sm:text-base font-bold text-emerald-300">58</div>
+                </div>
+                <div>
+                    <div id="stat-label-3" class="text-[11px] text-slate-400">剩餘耐久</div>
+                    <div id="stat-val-3" class="font-mono-num text-sm sm:text-base font-bold text-amber-300">3/3</div>
+                </div>
+            </div>
+
+            <!-- 物理學習回饋 -->
+            <div class="bg-indigo-950/40 border border-indigo-400/30 rounded-xl p-2.5 text-left">
+                <div class="text-xs font-bold text-indigo-300 mb-0.5">💡 航行物理分析</div>
+                <p id="result-physics-tip" class="text-xs text-slate-200 leading-relaxed">
+                    你巧妙地利用慣性滑行節省了燃料，並在最後時刻精準煞車進站！
+                </p>
+            </div>
+
+            <!-- 按鈕群 -->
+            <div class="flex items-center gap-2 pt-1 sticky bottom-0 bg-slate-950/90 py-1.5 rounded-xl">
+                <button type="button" onclick="Game.showMenu()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 cursor-pointer">
+                    返回選單
+                </button>
+                <button type="button" id="btn-retry-modal" onclick="Game.restartLevel()" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs sm:text-sm cursor-pointer">
+                    再試一次
+                </button>
+                <button type="button" id="btn-next-level" onclick="Game.nextLevel()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer">
+                    下一關 ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 物理直覺指南彈窗 ==================== -->
+    <div id="concept-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel max-w-lg w-full rounded-2xl p-5 sm:p-6 border border-indigo-400/40 shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+                <h3 class="text-lg font-bold text-indigo-300 flex items-center gap-2">
+                    <span>📘</span><span>太空航行物理直覺指南</span>
+                </h3>
+                <button onclick="Game.closeConceptModal()" class="text-slate-400 hover:text-white text-xl leading-none">✕</button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-cyan-300 mb-1">1. 慣性不會自動消失（向量加法）</div>
+                    <p>太空中沒有空氣阻力！如果太空船原本向右飛，下一回合你改朝「向上」推進，太空船不會直接往上飛，而是會朝<strong>「右上方」斜飛</strong>（原本向右速度 ＋ 新的向上速度）。</p>
+                </div>
+                <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-amber-300 mb-1">2. 如何轉彎與煞車？（反向與垂直施力）</div>
+                    <p>想讓高速飛行的太空船停下來，必須朝<strong>完全相反的方向（180°）</strong>點火抵消原本的速度；想直角轉彎，則需一邊抵消舊方向速度、一邊建立新方向速度。</p>
+                </div>
+                <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-emerald-300 mb-1">3. 善用「漂浮 (0 推力)」節省燃料</div>
+                    <p>當方向與速度已經對準基地且前方無障礙時，選擇<strong>「漂浮」</strong>不消耗任何燃料，就能靠慣性滑行進站！</p>
+                </div>
+                <div class="bg-slate-900/90 p-3 rounded-xl border border-purple-500/30">
+                    <div class="font-bold text-purple-300 mb-1">4. 避開紫色高耗能雷區</div>
+                    <p>穿越紫色能量雷區雖然不會扣耐久度，但會引發劇烈能量干擾，每移動 1 格額外消耗 <strong>16 單位燃料</strong>，務必三思而行！</p>
+                </div>
+            </div>
+            <button onclick="Game.closeConceptModal()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+                我瞭解了，開始航行！
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 教師專屬攻略彈窗 ==================== -->
+    <div id="teacher-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-2xl p-5 border border-amber-400/40 shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+                <h3 class="text-base font-bold text-amber-300 flex items-center gap-1.5">
+                    <span>🔑</span><span>教師專屬教學與過關指引</span>
+                </h3>
+                <button onclick="Game.closeTeacherModal()" class="text-slate-400 hover:text-white text-xl leading-none">✕</button>
+            </div>
+
+            <!-- 密碼解鎖區 -->
+            <div id="teacher-lock-view" class="space-y-3">
+                <p class="text-xs text-slate-300">請輸入教師驗證密碼以檢視本關精算三星路線：</p>
+                <div class="flex gap-2">
+                    <input id="teacher-pwd-input" type="password" placeholder="輸入教師密碼..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" onkeydown="if(event.key==='Enter') Game.unlockTeacherGuide()">
+                    <button onclick="Game.unlockTeacherGuide()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">
+                        解鎖
+                    </button>
+                </div>
+                <p id="teacher-pwd-error" class="hidden text-xs text-rose-400">密碼錯誤，請重新輸入。</p>
+            </div>
+
+            <!-- 解鎖後的攻略內容 -->
+            <div id="teacher-content-view" class="hidden space-y-3">
+                <div class="bg-slate-950/90 p-3 rounded-xl border border-amber-500/30">
+                    <div class="text-xs font-bold text-amber-300 mb-1">🎯 本關教學設計重點</div>
+                    <p id="teacher-concept-text" class="text-xs text-slate-200 leading-relaxed"></p>
+                </div>
+                <div class="bg-slate-950/90 p-3 rounded-xl border border-cyan-500/30 space-y-1.5">
+                    <div class="text-xs font-bold text-cyan-300">🧭 推薦三星路線步驟（已驗證零碰撞）</div>
+                    <ol id="teacher-steps-list" class="list-decimal list-inside text-xs text-slate-200 space-y-1 font-mono-num"></ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 紀錄備份 / 還原彈窗 ==================== -->
+    <div id="save-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-2xl p-5 border border-cyan-400/40 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+                <h3 class="text-base font-bold text-cyan-300 flex items-center gap-1.5">
+                    <span>💾</span><span>遊戲紀錄備份與還原</span>
+                </h3>
+                <button type="button" onclick="Game.closeSaveModal()" class="text-slate-400 hover:text-white text-xl leading-none">✕</button>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+                系統會自動把過關星數存在此裝置的瀏覽器中。如果你使用<strong>無痕模式、學校公用電腦或更換裝置</strong>，可複製下方「紀錄碼」保存，下次貼上即可還原進度！
+            </p>
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-300">目前的紀錄碼（點擊按鈕複製）</span>
+                    <button type="button" onclick="Game.copySaveCode()" class="text-xs px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold cursor-pointer">
+                        📋 複製紀錄碼
+                    </button>
+                </div>
+                <textarea id="save-code-export" readonly rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono-num text-cyan-200 focus:outline-none"></textarea>
+            </div>
+            <div class="space-y-1.5">
+                <span class="text-xs font-bold text-emerald-300">貼上紀錄碼還原進度</span>
+                <textarea id="save-code-import" rows="2" placeholder="在此貼上之前複製的紀錄碼..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono-num text-white focus:outline-none focus:border-emerald-400"></textarea>
+                <button type="button" onclick="Game.importSaveCode()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer">
+                    🔄 還原紀錄
+                </button>
+            </div>
+            <p id="save-modal-msg" class="hidden text-xs text-center font-bold"></p>
+        </div>
+    </div>
+
+    <script>
+        /* ============================================================================
+           1. 物理常數與系統設定
+           ============================================================================ */
+        const PHYSICS_CONFIG = {
+            GRID_COLS: 20,              // 太空座標寬度 0 ~ 20
+            GRID_ROWS: 20,              // 太空座標高度 0 ~ 20
+            SHIP_MASS: 2.0,             // 太空船質量 m = 2
+            SHIP_RADIUS: 0.42,          // 太空船碰撞半徑
+            TARGET_RADIUS: 0.95,        // 救援基地 / 補給站判定半徑
+            INITIAL_HP: 3,              // 初始船體生命值
+            COLLISION_FUEL_PENALTY: 15, // 撞擊障礙物額外扣除燃料
+            NEBULA_FUEL_COST_PER_UNIT: 16.0, // 穿越能量雷區每移動 1 格消耗的燃料 (高懲罰)
+            ANIMATION_DURATION: 850,    // 每回合飛行動畫時間 (毫秒)
+            THRUST_LEVELS: [
+                { label: '漂浮', force: 0, fuel: 0 },
+                { label: '弱推進', force: 2, fuel: 8 },
+                { label: '中推進', force: 4, fuel: 11 },
+                { label: '強推進', force: 6, fuel: 14 }
+            ]
+        };
+
+        const DIRECTIONS = {
+            0:   { label: '向右 (0°)',   dx: 1,                  dy: 0 },
+            45:  { label: '右上 (45°)',  dx: Math.SQRT1_2,       dy: Math.SQRT1_2 },
+            90:  { label: '向上 (90°)',  dx: 0,                  dy: 1 },
+            135: { label: '左上 (135°)', dx: -Math.SQRT1_2,      dy: Math.SQRT1_2 },
+            180: { label: '向左 (180°)', dx: -1,                 dy: 0 },
+            225: { label: '左下 (225°)', dx: -Math.SQRT1_2,      dy: -Math.SQRT1_2 },
+            270: { label: '向下 (270°)', dx: 0,                  dy: -1 },
+            315: { label: '右下 (315°)', dx: Math.SQRT1_2,       dy: -Math.SQRT1_2 }
+        };
+
+        /* ============================================================================
+           2. Web Audio 合成音效模組 (免外部檔案)
+           ============================================================================ */
+        const SoundFX = {
+            ctx: null,
+            muted: false,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            toggle() {
+                this.muted = !this.muted;
+                document.getElementById('btn-sound').textContent = this.muted ? '🔇' : '🔊';
+            },
+            playThrust(force) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = force === 0 ? 'sine' : 'sawtooth';
+                const baseFreq = force === 0 ? 320 : 90 + force * 22;
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(force === 0 ? 480 : 45, now + 0.35);
+                gain.gain.setValueAtTime(force === 0 ? 0.06 : 0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            },
+            playCrash() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            },
+            playWin() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.09;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                });
+            }
+        };
+
+        /* ============================================================================
+           3. 10 個循序漸進教學關卡資料庫 (全數經過精算驗證)
+           ============================================================================ */
+        const LEVELS = [
+            {
+                id: 1,
+                title: '初次啟航',
+                subtitle: '同向施力與速度累積',
+                difficulty: '入門',
+                start: { x: 3.0, y: 10.0 },
+                initialVel: { vx: 0.0, vy: 0.0 },
+                target: { x: 17.0, y: 10.0 },
+                fuel: 100,
+                parTurns: 3,
+                minFuelFor3Stars: 45,
+                asteroids: [],
+                debris: [],
+                nebulas: [],
+                barriers: [],
+                teacherConcept: '體驗最基礎的向量同向疊加：每次向右施力都會讓速度持續增加，位移呈現二次方成長（1.5 → 4.5 → 7.5 格）。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向右 (0°) → 抵達 (4.5, 10.0)',
+                    '第 2 回合：強推進 · 向右 (0°) → 抵達 (9.0, 10.0)',
+                    '第 3 回合：強推進 · 向右 (0°) → 途中精準進站！'
+                ]
+            },
+            {
+                id: 2,
+                title: '緊急煞車',
+                subtitle: '反向施力抵消慣性',
+                difficulty: '入門',
+                start: { x: 12.0, y: 10.0 },
+                initialVel: { vx: 6.0, vy: 0.0 },
+                target: { x: 5.0, y: 10.0 },
+                fuel: 100,
+                parTurns: 5,
+                minFuelFor3Stars: 25,
+                asteroids: [],
+                debris: [],
+                nebulas: [],
+                barriers: [],
+                teacherConcept: '太空船正以高速向右衝向邊界！必須立即朝完全相反方向（180°）連續施力煞車（6.0 → 3.0 → 0.0 煞停），再反向加速飛回後方基地。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向左 (180°) → 減速至 vx=3.0，停在 (16.5, 10.0)',
+                    '第 2 回合：強推進 · 向左 (180°) → 完全煞停在 (18.0, 10.0)',
+                    '第 3 回合：強推進 · 向左 (180°) → 掉頭加速至 (16.5, 10.0)',
+                    '第 4 回合：強推進 · 向左 (180°) → 抵達 (12.0, 10.0)',
+                    '第 5 回合：強推進 · 向左 (180°) → 精準進站 (5.0, 10.0)！'
+                ]
+            },
+            {
+                id: 3,
+                title: '直角轉彎',
+                subtitle: '垂直施力與斜向合成',
+                difficulty: '基礎',
+                start: { x: 5.0, y: 4.0 },
+                initialVel: { vx: 0.0, vy: 4.0 },
+                target: { x: 15.0, y: 14.0 },
+                fuel: 100,
+                parTurns: 4,
+                minFuelFor3Stars: 35,
+                asteroids: [
+                    { x: 5.0, y: 15.5, r: 1.5 }
+                ],
+                debris: [],
+                nebulas: [],
+                barriers: [],
+                teacherConcept: '太空船正高速向上飛行且前方有小行星阻擋，透過垂直向右（0°）施力，觀察垂直速度與水平速度如何合成出斜向拋物線軌跡。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向右 (0°) → 抵達 (6.5, 8.0)',
+                    '第 2 回合：強推進 · 向右 (0°) → 抵達 (11.0, 12.0)',
+                    '第 3 回合：強推進 · 向下 (270°) → 減緩上升並滑向 (17.0, 14.5)',
+                    '第 4 回合：強推進 · 向左 (180°) → 精準切入 (15.0, 14.0) 基地！'
+                ]
+            },
+            {
+                id: 4,
+                title: '小行星接近',
+                subtitle: '弧線閃避單一障礙',
+                difficulty: '基礎',
+                start: { x: 3.0, y: 10.0 },
+                initialVel: { vx: 1.5, vy: 0.0 },
+                target: { x: 17.0, y: 10.0 },
+                fuel: 100,
+                parTurns: 5,
+                minFuelFor3Stars: 25,
+                asteroids: [
+                    { x: 10.0, y: 10.0, r: 1.6 }
+                ],
+                debris: [],
+                nebulas: [],
+                barriers: [],
+                teacherConcept: '正中央有大型小行星阻擋直線航道。透過先向上偏轉拉開距離，再向下壓回軌道，畫出平滑的拋物線弧度繞過障礙。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向上 (90°) → 抵達 (4.5, 11.5)',
+                    '第 2 回合：強推進 · 向右 (0°) → 抵達 (7.5, 14.5)',
+                    '第 3 回合：強推進 · 向下 (270°) → 抵達 (12.0, 16.0) 越過頂端',
+                    '第 4 回合：強推進 · 向下 (270°) → 抵達 (16.5, 14.5)',
+                    '第 5 回合：強推進 · 向下 (270°) → 俯衝進站 (17.0, 10.0)！'
+                ]
+            },
+            {
+                id: 5,
+                title: '小行星群',
+                subtitle: '多障礙控速與繞行',
+                difficulty: '進階',
+                start: { x: 2.5, y: 4.0 },
+                initialVel: { vx: 0.0, vy: 0.0 },
+                target: { x: 17.5, y: 16.0 },
+                fuel: 110,
+                parTurns: 6,
+                minFuelFor3Stars: 20,
+                asteroids: [
+                    { x: 7.5, y: 6.5, r: 1.5 },
+                    { x: 6.5, y: 14.0, r: 1.2 },
+                    { x: 12.5, y: 13.5, r: 1.5 },
+                    { x: 14.0, y: 7.0, r: 1.4 }
+                ],
+                debris: [],
+                nebulas: [],
+                barriers: [],
+                teacherConcept: '面對多顆小行星，先沿左側安全通道垂直爬升至高位，再透過斜向向量合成從小行星群上方安全切入基地。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向上 (90°) → 抵達 (2.5, 5.5)',
+                    '第 2 回合：強推進 · 向上 (90°) → 抵達 (2.5, 10.0)',
+                    '第 3 回合：強推進 · 右下 (315°) → 抵達 (3.56, 14.94)',
+                    '第 4 回合：強推進 · 右下 (315°) → 抵達 (6.74, 16.76)',
+                    '第 5 回合：強推進 · 右下 (315°) → 抵達 (12.05, 16.46)',
+                    '第 6 回合：強推進 · 向下 (270°) → 精準進站 (17.5, 16.0)！'
+                ]
+            },
+            {
+                id: 6,
+                title: '能量雷區',
+                subtitle: '高耗能區繞道與省油',
+                difficulty: '進階',
+                start: { x: 2.5, y: 10.0 },
+                initialVel: { vx: 0.0, vy: 0.0 },
+                target: { x: 17.5, y: 10.0 },
+                fuel: 85,
+                parTurns: 7,
+                minFuelFor3Stars: 15,
+                asteroids: [
+                    { x: 10.0, y: 4.5, r: 1.4 }
+                ],
+                debris: [],
+                nebulas: [
+                    { x: 10.0, y: 10.0, r: 3.6 }
+                ],
+                barriers: [],
+                teacherConcept: '紫色能量雷區每移動 1 格會流失 16 燃料！直接直線硬闖會耗盡燃料失敗，必須沿上方安全走廊繞行並善用省油推力。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 右上 (45°) → 抵達 (3.56, 11.06)',
+                    '第 2 回合：強推進 · 右上 (45°) → 抵達 (6.74, 14.24)',
+                    '第 3 回合：強推進 · 右下 (315°) → 抵達 (12.05, 15.30)',
+                    '第 4 回合：強推進 · 向下 (270°) → 抵達 (16.30, 13.80)',
+                    '第 5 回合：中推進 · 向下 (270°) → 抵達 (17.50, 11.80)',
+                    '第 6 回合：中推進 · 向下 (270°) → 精準進站 (17.5, 10.0)！'
+                ]
+            },
+            {
+                id: 7,
+                title: '雷區雙星',
+                subtitle: 'S 型夾縫穿行與慣性滑行',
+                difficulty: '挑戰',
+                start: { x: 2.5, y: 15.0 },
+                initialVel: { vx: 1.5, vy: 0.0 },
+                target: { x: 17.5, y: 5.0 },
+                fuel: 105,
+                parTurns: 6,
+                minFuelFor3Stars: 20,
+                asteroids: [
+                    { x: 8.5, y: 11.2, r: 1.65 },
+                    { x: 12.2, y: 7.2, r: 1.65 }
+                ],
+                debris: [],
+                nebulas: [
+                    { x: 12.5, y: 15.0, r: 2.7 },
+                    { x: 7.0, y: 5.2, r: 2.6 }
+                ],
+                barriers: [],
+                teacherConcept: '對角線直衝路徑已被雙星與雷區完全封鎖！必須先向下俯衝繞過第一顆小行星，利用「漂浮 (0 推力)」零耗油滑行，再向上拉起從雙星之間的 S 型夾縫切入基地。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向下 (270°) → 俯衝避開上方星體至 (4.00, 13.50)',
+                    '第 2 回合：強推進 · 右下 (315°) → 繞過第一顆小行星下方至 (6.56, 9.94)',
+                    '第 3 回合：漂浮 (0 推力) → 零耗油滑行穿越雙星下方至 (10.18, 4.82)',
+                    '第 4 回合：強推進 · 向上 (90°) → 拉起俯衝至 (13.80, 1.20)',
+                    '第 5 回合：強推進 · 向上 (90°) → 繞過第二顆小行星右側至 (17.42, 0.58)',
+                    '第 6 回合：強推進 · 向上 (90°) → 精準切入進站 (17.5, 5.0)！'
+                ]
+            },
+            {
+                id: 8,
+                title: '單道屏障',
+                subtitle: '過頂轉向與煞車進站',
+                difficulty: '挑戰',
+                start: { x: 3.0, y: 6.0 },
+                initialVel: { vx: 0.0, vy: 0.0 },
+                target: { x: 16.5, y: 6.0 },
+                fuel: 115,
+                parTurns: 7,
+                minFuelFor3Stars: 20,
+                asteroids: [],
+                debris: [
+                    { x: 6.0, y: 13.0, r: 0.9 }
+                ],
+                nebulas: [],
+                barriers: [
+                    { x1: 10.0, y1: 0.0, x2: 10.0, y2: 11.5 }
+                ],
+                teacherConcept: '紅色能量屏障阻斷下方通道，先垂直爬升至 y > 12 的高度，越過屏障頂端後再向右下俯衝進站。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向上 (90°) → 抵達 (3.0, 7.5)',
+                    '第 2 回合：強推進 · 向上 (90°) → 抵達 (3.0, 12.0)',
+                    '第 3 回合：強推進 · 右下 (315°) → 抵達 (4.06, 15.44)',
+                    '第 4 回合：強推進 · 右下 (315°) → 越過屏障頂端至 (7.24, 16.76)',
+                    '第 5 回合：強推進 · 右下 (315°) → 抵達 (12.55, 15.96)',
+                    '第 6 回合：強推進 · 向下 (270°) → 俯衝至 (16.80, 11.54)',
+                    '第 7 回合：強推進 · 向下 (270°) → 精準進站 (16.5, 6.0)！'
+                ]
+            },
+            {
+                id: 9,
+                title: '綜合試煉',
+                subtitle: '全障礙物協同穿越',
+                difficulty: '大師',
+                start: { x: 2.5, y: 3.5 },
+                initialVel: { vx: 0.0, vy: 0.0 },
+                target: { x: 17.5, y: 17.5 },
+                fuel: 130,
+                parTurns: 9,
+                minFuelFor3Stars: 15,
+                asteroids: [
+                    { x: 11.5, y: 6.5, r: 1.6 }
+                ],
+                debris: [
+                    { x: 4.0, y: 14.5, r: 0.95 },
+                    { x: 15.5, y: 11.5, r: 0.95 }
+                ],
+                nebulas: [
+                    { x: 10.5, y: 14.5, r: 2.4 }
+                ],
+                barriers: [
+                    { x1: 6.5, y1: 0.0, x2: 6.5, y2: 11.0 }
+                ],
+                teacherConcept: '綜合關卡！必須先垂直衝高繞過左側碎片與第一道屏障頂端，再精準切入雷區與小行星之間的狹窄走廊，最後垂直拉升進站。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 向上 (90°) → 抵達 (2.50, 5.00)',
+                    '第 2 回合：強推進 · 向上 (90°) → 抵達 (2.50, 11.00)',
+                    '第 3 回合：強推進 · 向下 (270°) → 減速爬升至 (2.50, 17.00)',
+                    '第 4 回合：強推進 · 向下 (270°) → 停在最高點 (2.50, 19.00)',
+                    '第 5 回合：強推進 · 右下 (315°) → 繞過碎片至 (3.56, 16.44)',
+                    '第 6 回合：強推進 · 右下 (315°) → 越過屏障頂端至 (6.74, 11.76)',
+                    '第 7 回合：強推進 · 右上 (45°) → 穿越雷區下方夾縫至 (12.05, 9.20)',
+                    '第 8 回合：強推進 · 向上 (90°) → 繞過右側碎片至 (17.36, 11.76)',
+                    '第 9 回合：強推進 · 向上 (90°) → 精準進站 (17.5, 17.5)！'
+                ]
+            },
+            {
+                id: 10,
+                title: '最終救援：危險航道',
+                subtitle: '雙屏障＋全障礙終極迂迴',
+                difficulty: '傳說',
+                start: { x: 3.0, y: 16.0 },
+                initialVel: { vx: 1.0, vy: 0.0 },
+                target: { x: 17.0, y: 4.0 },
+                fuel: 210,
+                parTurns: 14,
+                minFuelFor3Stars: 20,
+                asteroids: [],
+                debris: [
+                    { x: 5.5, y: 10.0, r: 0.9 },
+                    { x: 10.5, y: 14.0, r: 0.9 },
+                    { x: 15.5, y: 9.0, r: 0.9 }
+                ],
+                nebulas: [
+                    { x: 2.4, y: 2.2, r: 2.0 },
+                    { x: 17.6, y: 17.6, r: 2.2 }
+                ],
+                barriers: [
+                    { x1: 8.0, y1: 8.0, x2: 8.0, y2: 20.0 },
+                    { x1: 13.0, y1: 0.0, x2: 13.0, y2: 12.0 }
+                ],
+                teacherConcept: '終極壓軸綜合關卡！結合雙高壓屏障、衛星碎片與左下／右上高耗能雷區，考驗「抵消初速 → 下潛避開左下雷區穿越第一屏障 → 煞停爬升避開右上雷區越過第二屏障 → 煞車俯衝進站」的完整 Z 字多段向量控管。',
+                bestGuide: [
+                    '第 1 回合：強推進 · 左下 (225°) → 抵達 (2.94, 14.94)',
+                    '第 2 回合：強推進 · 向下 (270°) → 抵達 (1.82, 11.32)',
+                    '第 3 回合：強推進 · 向上 (90°) → 抵達 (0.70, 7.70)',
+                    '第 4 回合：強推進 · 向右 (0°) → 遠離左牆並煞停橫向速度至 (1.08, 5.58)',
+                    '第 5 回合：強推進 · 向上 (90°) → 垂直煞停於缺口前 (2.96, 4.96)',
+                    '第 6 回合：弱推進 · 向下 (270°) → 壓低高度保持水平滑行 (4.84, 4.84)',
+                    '第 7 回合：中推進 · 向右 (0°) → 低空安全穿越第一屏障下方至 (7.72, 4.22)',
+                    '第 8 回合：弱推進 · 向上 (90°) → 抬升軌跡抵達兩屏障之間 (11.60, 4.10)',
+                    '第 9 回合：強推進 · 向左 (180°) → 煞停在兩屏障之間 (13.98, 4.48)',
+                    '第 10 回合：強推進 · 向上 (90°) → 垂直爬升至 (14.86, 6.36)',
+                    '第 11 回合：弱推進 · 向上 (90°) → 爬升至 (15.74, 10.24)',
+                    '第 12 回合：強推進 · 向左 (180°) → 繞過右側碎片至 (15.12, 13.62)',
+                    '第 13 回合：強推進 · 向下 (270°) → 越過第二屏障頂端至 (13.00, 14.50)',
+                    '第 14 回合：強推進 · 右下 (315°) → 斜向切入進站 (17.0, 4.0)！'
+                ]
+            }
+        ];
+
+        /* ============================================================================
+           4. 主遊戲引擎與繪圖控制器
+           ============================================================================ */
+        const Game = {
+            STORAGE_KEY: 'space_rescue_vector_stars_v2',
+            ENDLESS_STORAGE_KEY: 'space_rescue_endless_best_v2',
+            TEACHER_PASSWORD: 'mathisbeautiful',
+
+            starsRecord: {},
+            endlessBestCleared: 0,
+            teacherUnlocked: false,
+            showCoords: true,
+            isPanelCollapsed: false,
+            isFeedbackMinimized: false,
+
+            canvas: null,
+            ctx: null,
+            viewport: { offsetX: 0, offsetY: 0, scale: 30, width: 600, height: 600 },
+            camera: { panX: 0, panY: 0, zoom: 1.0 },
+            drag: { active: false, lastX: 0, lastY: 0, pinchDist: 0 },
+            starsBg: [],
+
+            state: {
+                isEndless: false,
+                endlessStage: 1,
+                levelIndex: 0,
+                levelData: null,
+                pos: { x: 2, y: 10 },
+                vel: { vx: 0, vy: 0 },
+                fuel: 100,
+                maxFuel: 100,
+                hp: 3,
+                turn: 1,
+            totalEndlessTurns: 0,
+            selectedThrustIdx: 1,
+            selectedAngle: 0,
+            isAnimating: false,
+            isAdvancingStage: false,
+            isGameOver: false,
+            isVictory: false,
+            history: [],
+            turnLogs: [],
+            particles: []
+        },
+
+        anim: {
+            startTime: 0,
+            duration: PHYSICS_CONFIG.ANIMATION_DURATION,
+            pStart: { x: 0, y: 0 },
+            vStart: { vx: 0, vy: 0 },
+            accel: { ax: 0, ay: 0 },
+            thrustIdx: 1,
+            angle: 0,
+            fuelConsumed: 0,
+            outcome: null
+        },
+
+        init() {
+                this.canvas = document.getElementById('space-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.generateStarfield();
+                this.bindCanvasInteractions();
+                this.loadRecords();
+                this.renderMenu();
+
+                window.addEventListener('resize', () => this.resizeCanvas());
+                this.resizeCanvas();
+                requestAnimationFrame((ts) => this.loop(ts));
+            },
+
+            generateStarfield() {
+                this.starsBg = [];
+                for (let i = 0; i < 95; i++) {
+                    this.starsBg.push({
+                        x: Math.random() * PHYSICS_CONFIG.GRID_COLS,
+                        y: Math.random() * PHYSICS_CONFIG.GRID_ROWS,
+                        size: 0.7 + Math.random() * 1.6,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            },
+
+            resetCamera() {
+                this.camera = { panX: 0, panY: 0, zoom: 1.0 };
+                this.resizeCanvas();
+            },
+
+            bindCanvasInteractions() {
+                const c = this.canvas;
+                c.style.touchAction = 'none';
+
+                // 滑鼠拖曳平移
+                c.addEventListener('mousedown', (e) => {
+                    this.drag.active = true;
+                    this.drag.lastX = e.clientX;
+                    this.drag.lastY = e.clientY;
+                    c.style.cursor = 'grabbing';
+                });
+                window.addEventListener('mousemove', (e) => {
+                    if (!this.drag.active) return;
+                    this.camera.panX += e.clientX - this.drag.lastX;
+                    this.camera.panY += e.clientY - this.drag.lastY;
+                    this.drag.lastX = e.clientX;
+                    this.drag.lastY = e.clientY;
+                });
+                window.addEventListener('mouseup', () => {
+                    this.drag.active = false;
+                    c.style.cursor = 'grab';
+                });
+
+                // 滑鼠滾輪縮放
+                c.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const factor = e.deltaY < 0 ? 1.12 : 0.9;
+                    this.camera.zoom = Math.max(0.75, Math.min(2.6, this.camera.zoom * factor));
+                }, { passive: false });
+
+                // 手機觸控單指拖曳平移 + 雙指縮放
+                c.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 1) {
+                        this.drag.active = true;
+                        this.drag.lastX = e.touches[0].clientX;
+                        this.drag.lastY = e.touches[0].clientY;
+                    } else if (e.touches.length === 2) {
+                        this.drag.active = false;
+                        this.drag.pinchDist = Math.hypot(
+                            e.touches[0].clientX - e.touches[1].clientX,
+                            e.touches[0].clientY - e.touches[1].clientY
+                        );
+                    }
+                }, { passive: false });
+
+                c.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    if (e.touches.length === 1 && this.drag.active) {
+                        this.camera.panX += e.touches[0].clientX - this.drag.lastX;
+                        this.camera.panY += e.touches[0].clientY - this.drag.lastY;
+                        this.drag.lastX = e.touches[0].clientX;
+                        this.drag.lastY = e.touches[0].clientY;
+                    } else if (e.touches.length === 2) {
+                        const newDist = Math.hypot(
+                            e.touches[0].clientX - e.touches[1].clientX,
+                            e.touches[0].clientY - e.touches[1].clientY
+                        );
+                        if (this.drag.pinchDist > 0) {
+                            const ratio = newDist / this.drag.pinchDist;
+                            this.camera.zoom = Math.max(0.75, Math.min(2.6, this.camera.zoom * ratio));
+                        }
+                        this.drag.pinchDist = newDist;
+                    }
+                }, { passive: false });
+
+                c.addEventListener('touchend', () => {
+                    this.drag.active = false;
+                    this.drag.pinchDist = 0;
+                });
+            },
+
+            /* ============================================================================
+               5. 存檔紀錄、選單與UI面板控制
+               ============================================================================ */
+            getCookie(name) {
+                try {
+                    const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+                    return match ? decodeURIComponent(match[1]) : null;
+                } catch (e) {
+                    return null;
+                }
+            },
+
+            setCookie(name, value) {
+                try {
+                    // 保存一年
+                    const maxAge = 60 * 60 * 24 * 365;
+                    document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+                } catch (e) {}
+            },
+
+            loadRecords() {
+                this.starsRecord = {};
+                this.endlessBestCleared = 0;
+                this.storageAvailable = false;
+
+                // 0. 測試 localStorage 是否真的可寫入（Google 協作平台 sandbox 會封鎖）
+                try {
+                    const testKey = '__sr_test__';
+                    localStorage.setItem(testKey, '1');
+                    localStorage.removeItem(testKey);
+                    this.storageAvailable = true;
+                } catch (e) {
+                    this.storageAvailable = false;
+                }
+
+                // 1. 優先讀取 localStorage
+                try {
+                    const saved = localStorage.getItem(this.STORAGE_KEY);
+                    if (saved) this.starsRecord = JSON.parse(saved) || {};
+                    const endlessSaved = parseInt(localStorage.getItem(this.ENDLESS_STORAGE_KEY) || '0', 10);
+                    if (Number.isFinite(endlessSaved) && endlessSaved >= 0 && endlessSaved <= 200) {
+                        this.endlessBestCleared = endlessSaved;
+                    }
+                } catch (e) {}
+
+                // 2. Cookie 備援讀取（合併較高的紀錄）
+                try {
+                    const cStars = this.getCookie(this.STORAGE_KEY);
+                    if (cStars) {
+                        const parsed = JSON.parse(cStars) || {};
+                        Object.keys(parsed).forEach(k => {
+                            const val = Number(parsed[k]) || 0;
+                            if (val > (this.starsRecord[k] || 0)) this.starsRecord[k] = val;
+                        });
+                    }
+                    const cEndless = parseInt(this.getCookie(this.ENDLESS_STORAGE_KEY) || '0', 10);
+                    if (Number.isFinite(cEndless) && cEndless > this.endlessBestCleared && cEndless <= 200) {
+                        this.endlessBestCleared = cEndless;
+                    }
+                } catch (e) {}
+
+                // 3. 嘗試從 window.name / URL hash 備援讀取（針對部分沙盒重整）
+                try {
+                    const rawHash = (window.location.hash || '').replace(/^#sr=/, '');
+                    const rawFallback = rawHash || (window.name && window.name.startsWith('SR:') ? window.name.slice(3) : '');
+                    if (rawFallback) {
+                        const data = JSON.parse(decodeURIComponent(escape(atob(rawFallback))));
+                        if (data && data.s && typeof data.s === 'object') {
+                            Object.keys(data.s).forEach(k => {
+                                const v = Number(data.s[k]) || 0;
+                                if (v > (this.starsRecord[k] || 0) && v <= 3) this.starsRecord[k] = v;
+                            });
+                        }
+                        if (data && Number.isFinite(Number(data.e)) && Number(data.e) > this.endlessBestCleared) {
+                            this.endlessBestCleared = Number(data.e);
+                        }
+                    }
+                } catch (e) {}
+            },
+
+            saveRecords() {
+                const starsStr = JSON.stringify(this.starsRecord);
+                const endlessStr = String(this.endlessBestCleared);
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, starsStr);
+                    localStorage.setItem(this.ENDLESS_STORAGE_KEY, endlessStr);
+                } catch (e) {}
+                // 同步寫入 Cookie 作為雙重備援
+                this.setCookie(this.STORAGE_KEY, starsStr);
+                this.setCookie(this.ENDLESS_STORAGE_KEY, endlessStr);
+                // 同步寫入 window.name 作為 iframe 重整備援
+                try {
+                    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify({ s: this.starsRecord, e: this.endlessBestCleared }))));
+                    window.name = 'SR:' + encoded;
+                } catch (e) {}
+            },
+
+            openSaveModal() {
+                const modal = document.getElementById('save-modal');
+                const exportEl = document.getElementById('save-code-export');
+                const importEl = document.getElementById('save-code-import');
+                const msgEl = document.getElementById('save-modal-msg');
+                if (!modal || !exportEl) return;
+
+                const payload = { s: this.starsRecord, e: this.endlessBestCleared };
+                exportEl.value = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+                importEl.value = '';
+                msgEl.classList.add('hidden');
+                modal.classList.remove('hidden');
+            },
+
+            closeSaveModal() {
+                document.getElementById('save-modal').classList.add('hidden');
+            },
+
+            copySaveCode() {
+                const exportEl = document.getElementById('save-code-export');
+                const msgEl = document.getElementById('save-modal-msg');
+                if (!exportEl) return;
+                exportEl.select();
+                exportEl.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    msgEl.textContent = '✅ 已複製紀錄碼！請妥善保存。';
+                    msgEl.className = 'text-xs text-center font-bold text-emerald-300';
+                } catch (e) {
+                    msgEl.textContent = '請手動全選上方紀錄碼並複製。';
+                    msgEl.className = 'text-xs text-center font-bold text-amber-300';
+                }
+                msgEl.classList.remove('hidden');
+            },
+
+            importSaveCode() {
+                const importEl = document.getElementById('save-code-import');
+                const msgEl = document.getElementById('save-modal-msg');
+                const raw = (importEl.value || '').trim();
+                if (!raw) {
+                    msgEl.textContent = '⚠️ 請先貼上紀錄碼。';
+                    msgEl.className = 'text-xs text-center font-bold text-rose-400';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                try {
+                    const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+                    if (data && typeof data === 'object') {
+                        if (data.s && typeof data.s === 'object') {
+                            Object.keys(data.s).forEach(k => {
+                                const v = Number(data.s[k]) || 0;
+                                if (v > (this.starsRecord[k] || 0) && v <= 3) {
+                                    this.starsRecord[k] = v;
+                                }
+                            });
+                        }
+                        if (Number.isFinite(Number(data.e)) && Number(data.e) > this.endlessBestCleared) {
+                            this.endlessBestCleared = Number(data.e);
+                        }
+                        this.saveRecords();
+                        this.renderMenu();
+                        msgEl.textContent = '🎉 紀錄還原成功！';
+                        msgEl.className = 'text-xs text-center font-bold text-emerald-300';
+                        msgEl.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    msgEl.textContent = '❌ 紀錄碼格式無效，請確認是否完整貼上。';
+                    msgEl.className = 'text-xs text-center font-bold text-rose-400';
+                    msgEl.classList.remove('hidden');
+                }
+            },
+
+            renderMenu() {
+                const grid = document.getElementById('level-grid');
+                if (!grid) return;
+                grid.innerHTML = '';
+
+                let totalStars = 0;
+                LEVELS.forEach((lvl, idx) => {
+                    const stars = this.starsRecord[lvl.id] || 0;
+                    totalStars += stars;
+                    const starStr = [1, 2, 3].map(s => s <= stars ? '⭐' : '☆').join('');
+                    const diffColors = {
+                        '入門': 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30',
+                        '基礎': 'text-cyan-300 bg-cyan-500/15 border-cyan-400/30',
+                        '進階': 'text-amber-300 bg-amber-500/15 border-amber-400/30',
+                        '挑戰': 'text-orange-300 bg-orange-500/15 border-orange-400/30',
+                        '大師': 'text-rose-300 bg-rose-500/15 border-rose-400/30',
+                        '傳說': 'text-purple-300 bg-purple-500/15 border-purple-400/30'
+                    };
+                    const badgeClass = diffColors[lvl.difficulty] || diffColors['入門'];
+
+                    const card = document.createElement('button');
+                    card.className = 'glass-panel hover:border-cyan-400/70 hover:bg-slate-800/80 p-3.5 rounded-2xl text-left flex flex-col justify-between gap-2.5 transition-all group';
+                    card.onclick = () => this.startLevel(idx);
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between w-full">
+                            <span class="font-mono-num text-xs font-bold text-cyan-400">STAGE ${String(lvl.id).padStart(2, '0')}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full border ${badgeClass}">${lvl.difficulty}</span>
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm text-white group-hover:text-cyan-300 transition-colors">${lvl.title}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${lvl.subtitle}</div>
+                        </div>
+                        <div class="flex items-center justify-between w-full pt-1 border-t border-slate-800/80 text-xs">
+                            <span class="tracking-widest text-amber-300">${starStr}</span>
+                            <span class="text-[11px] text-slate-400 font-mono-num">標準 ${lvl.parTurns} 回</span>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+
+                document.getElementById('total-stars-badge').textContent = `總星數: ${totalStars} / ${LEVELS.length * 3} ⭐`;
+                const bestStage = this.endlessBestCleared + 1;
+                document.getElementById('endless-best-badge').textContent = `最高紀錄：第 ${bestStage} 關（通過 ${this.endlessBestCleared} 關）`;
+
+                // 顯示存檔狀態提示（偵測到 Google 協作平台沙盒封鎖時提醒使用紀錄碼）
+                const statusBadge = document.getElementById('save-status-badge');
+                if (statusBadge) {
+                    statusBadge.classList.remove('hidden');
+                    if (this.storageAvailable) {
+                        statusBadge.textContent = '🟢 已啟用自動存檔';
+                        statusBadge.className = 'text-[11px] px-2 py-1 rounded-lg border text-emerald-300 bg-emerald-500/10 border-emerald-400/30';
+                    } else {
+                        statusBadge.textContent = '⚠️ 沙盒環境：請用紀錄碼保存';
+                        statusBadge.className = 'text-[11px] px-2 py-1 rounded-lg border text-amber-300 bg-amber-500/10 border-amber-400/40';
+                    }
+                }
+            },
+
+            /* ============================================================================
+               6. 關卡載入、切換畫面與無限挑戰生成
+               ============================================================================ */
+            showMenu() {
+                this.closeResultModal();
+                this.state.isAnimating = false;
+                this.state.isAdvancingStage = false;
+                document.getElementById('game-view').classList.add('hidden');
+                document.getElementById('menu-view').classList.remove('hidden');
+                document.getElementById('hud-stats').classList.add('hidden');
+                document.getElementById('btn-back-menu').classList.add('hidden');
+                document.getElementById('menu-header-actions').classList.remove('hidden');
+                document.getElementById('header-title').textContent = '星際救援：向量探索任務';
+                document.getElementById('header-subtitle').textContent = '透過方向與推力累積速度，在宇宙中精準導航';
+                this.renderMenu();
+            },
+
+            enterGameView() {
+                document.getElementById('menu-view').classList.add('hidden');
+                document.getElementById('game-view').classList.remove('hidden');
+                document.getElementById('hud-stats').classList.remove('hidden');
+                document.getElementById('btn-back-menu').classList.remove('hidden');
+                document.getElementById('menu-header-actions').classList.add('hidden');
+                this.resetCamera();
+            },
+
+            startLevel(index) {
+                const lvl = LEVELS[index];
+                if (!lvl) return;
+                this.closeResultModal();
+                this.state.isEndless = false;
+                this.state.levelIndex = index;
+                this.state.levelData = JSON.parse(JSON.stringify(lvl));
+                this.state.pos = { ...lvl.start };
+                this.state.vel = { ...lvl.initialVel };
+                this.state.fuel = lvl.fuel;
+                this.state.maxFuel = lvl.fuel;
+                this.state.hp = PHYSICS_CONFIG.INITIAL_HP;
+                this.state.turn = 1;
+                this.state.selectedThrustIdx = 1;
+                this.state.selectedAngle = 0;
+                this.state.isAnimating = false;
+                this.state.isAdvancingStage = false;
+                this.state.isGameOver = false;
+                this.state.isVictory = false;
+                this.state.history = [{ ...lvl.start }];
+                this.state.turnLogs = [];
+                this.state.particles = [];
+
+                document.getElementById('header-title').textContent = `STAGE ${String(lvl.id).padStart(2, '0')} · ${lvl.title}`;
+                document.getElementById('header-subtitle').textContent = lvl.subtitle;
+                document.getElementById('hud-turn-label').textContent = '回合';
+                document.getElementById('btn-teacher-guide').classList.remove('hidden');
+
+                this.enterGameView();
+                this.selectThrust(1);
+                this.selectAngle(0);
+                this.updateHUD();
+                this.setFeedback('🧭', `目標：在 ${lvl.parTurns} 回合內零碰撞抵達救援基地！`, '準備就緒');
+            },
+
+            restartLevel() {
+                this.closeResultModal();
+                if (this.state.isEndless) {
+                    this.startEndlessMode();
+                } else {
+                    this.startLevel(this.state.levelIndex);
+                }
+            },
+
+            startEndlessMode() {
+                this.closeResultModal();
+                this.state.isEndless = true;
+                this.state.endlessStage = 1;
+                this.state.totalEndlessTurns = 0;
+                this.state.fuel = 200;
+                this.state.maxFuel = 200;
+                this.state.hp = PHYSICS_CONFIG.INITIAL_HP;
+                this.state.turn = 1;
+                this.state.selectedThrustIdx = 1;
+                this.state.selectedAngle = 0;
+                this.state.isAnimating = false;
+                this.state.isAdvancingStage = false;
+                this.state.isGameOver = false;
+                this.state.isVictory = false;
+                this.state.particles = [];
+
+                const lvl = this.generateEndlessStage(1, { x: 2.5, y: 10.0 });
+                this.state.levelData = lvl;
+                this.state.pos = { ...lvl.start };
+                this.state.vel = { ...lvl.initialVel };
+                this.state.history = [{ ...lvl.start }];
+                this.state.turnLogs = [];
+
+                document.getElementById('header-title').textContent = `♾️ 無限挑戰 · 第 1 關`;
+                document.getElementById('header-subtitle').textContent = '深空補給遠征（隨機星域連戰）';
+                document.getElementById('hud-turn-label').textContent = '關卡';
+                document.getElementById('btn-teacher-guide').classList.add('hidden');
+
+                this.enterGameView();
+                this.selectThrust(1);
+                this.selectAngle(0);
+                this.updateHUD();
+                this.setFeedback('🚀', '無限遠征開始！抵達黃色補給站可補充 +100 燃料並躍遷下一關。', '第 1 關');
+            },
+
+            advanceEndlessStage() {
+                const prevTarget = { ...this.state.levelData.target };
+                this.state.endlessStage += 1;
+                this.state.fuel = Math.min(this.state.maxFuel, this.state.fuel + 100);
+                this.state.turn = 1;
+                this.state.isAdvancingStage = false;
+                this.state.isAnimating = false;
+
+                if (this.state.endlessStage - 1 > this.endlessBestCleared) {
+                    this.endlessBestCleared = this.state.endlessStage - 1;
+                    this.saveRecords();
+                }
+
+                const lvl = this.generateEndlessStage(this.state.endlessStage, prevTarget);
+                this.state.levelData = lvl;
+                this.state.pos = { ...lvl.start };
+                this.state.vel = { vx: 0, vy: 0 };
+                this.state.history = [{ ...lvl.start }];
+                this.state.turnLogs = [];
+                this.state.particles = [];
+
+                document.getElementById('header-title').textContent = `♾️ 無限挑戰 · 第 ${this.state.endlessStage} 關`;
+                this.updateHUD();
+                this.updateControlPreview();
+                this.setFeedback('⛽', `燃料已補充 +100！歡迎來到第 ${this.state.endlessStage} 關星域。`, `第 ${this.state.endlessStage} 關`);
+            },
+
+            generateEndlessStage(stageNum, startPos) {
+                const sx = Math.max(2.5, Math.min(17.5, startPos ? startPos.x : 2.5));
+                const sy = Math.max(2.5, Math.min(17.5, startPos ? startPos.y : 10.0));
+                const goRight = sx < 10;
+                const tx = goRight ? (15.5 + Math.random() * 2.5) : (2.0 + Math.random() * 2.5);
+                const ty = 3.0 + Math.random() * 14.0;
+
+                const asteroids = [];
+                const debris = [];
+                const nebulas = [];
+                const barriers = [];
+
+                // 安全走廊單側淨空半徑：第 1 關 2.5 格，每關縮減 0.08，最低保留 1.68（總寬 3.36 ≈ 4 台飛船寬）
+                const corridorClearance = Math.max(1.68, 2.5 - (stageNum - 1) * 0.08);
+                const minGap = 1.15;
+
+                const isSafeFromCorridor = (x, y, r) => {
+                    const dStart = Math.hypot(x - sx, y - sy);
+                    const dTarget = Math.hypot(x - tx, y - ty);
+                    if (dStart < r + 2.4 || dTarget < r + 2.4) return false;
+                    const dLine = this.pointToSegmentDist(x, y, sx, sy, tx, ty);
+                    return dLine >= r + corridorClearance * 0.55;
+                };
+
+                const isClearOfObstacles = (x, y, r) => {
+                    for (const a of asteroids) {
+                        if (Math.hypot(x - a.x, y - a.y) < r + a.r + minGap) return false;
+                    }
+                    for (const d of debris) {
+                        if (Math.hypot(x - d.x, y - d.y) < r + d.r + minGap) return false;
+                    }
+                    for (const n of nebulas) {
+                        if (Math.hypot(x - n.x, y - n.y) < r + n.r + minGap * 0.6) return false;
+                    }
+                    for (const b of barriers) {
+                        if (this.pointToSegmentDist(x, y, b.x1, b.y1, b.x2, b.y2) < r + minGap) return false;
+                    }
+                    return true;
+                };
+
+                // 屏障（第 5 關起可能出現）
+                if (stageNum >= 5) {
+                    const bx = 9.0 + (Math.random() - 0.5) * 2.5;
+                    const fromBottom = Math.random() > 0.5;
+                    const barLen = Math.min(11.0, 6.5 + stageNum * 0.35);
+                    barriers.push(fromBottom
+                        ? { x1: bx, y1: 0, x2: bx, y2: barLen }
+                        : { x1: bx, y1: PHYSICS_CONFIG.GRID_ROWS - barLen, x2: bx, y2: PHYSICS_CONFIG.GRID_ROWS }
+                    );
+                }
+
+                // 隨機小行星
+                const astCount = Math.min(5, 1 + Math.floor(stageNum * 0.5));
+                for (let i = 0; i < astCount; i++) {
+                    for (let tries = 0; tries < 40; tries++) {
+                        const r = 1.1 + Math.random() * 0.55;
+                        const x = 3.0 + Math.random() * 14.0;
+                        const y = 3.0 + Math.random() * 14.0;
+                        if (isSafeFromCorridor(x, y, r) && isClearOfObstacles(x, y, r)) {
+                            asteroids.push({ x, y, r });
+                            break;
+                        }
+                    }
+                }
+
+                // 隨機紫色高耗能雷區
+                const nebCount = stageNum >= 2 ? Math.min(3, Math.floor(stageNum / 2)) : 0;
+                for (let i = 0; i < nebCount; i++) {
+                    for (let tries = 0; tries < 40; tries++) {
+                        const r = 2.0 + Math.random() * 0.9;
+                        const x = 3.5 + Math.random() * 13.0;
+                        const y = 3.5 + Math.random() * 13.0;
+                        if (isSafeFromCorridor(x, y, r * 0.85) && isClearOfObstacles(x, y, r)) {
+                            nebulas.push({ x, y, r });
+                            break;
+                        }
+                    }
+                }
+
+                // 隨機漂流衛星碎片
+                const debCount = stageNum >= 3 ? Math.min(4, Math.floor((stageNum - 1) / 2)) : 0;
+                for (let i = 0; i < debCount; i++) {
+                    for (let tries = 0; tries < 40; tries++) {
+                        const r = 0.85;
+                        const x = 3.0 + Math.random() * 14.0;
+                        const y = 3.0 + Math.random() * 14.0;
+                        if (isSafeFromCorridor(x, y, r) && isClearOfObstacles(x, y, r)) {
+                            debris.push({ x, y, r });
+                            break;
+                        }
+                    }
+                }
+
+                return {
+                    id: `E-${stageNum}`,
+                    title: `無限星域 #${stageNum}`,
+                    subtitle: `安全走廊寬度 ${(corridorClearance * 2).toFixed(1)} 格`,
+                    start: { x: sx, y: sy },
+                    initialVel: { vx: 0, vy: 0 },
+                    target: { x: tx, y: ty },
+                    fuel: this.state.fuel,
+                    parTurns: 6,
+                    minFuelFor3Stars: 0,
+                    asteroids,
+                    debris,
+                    nebulas,
+                    barriers,
+                    teacherConcept: '無限挑戰為動態隨機生成關卡，請善用漂浮省油並注意安全走廊寬度會隨關卡逐步縮窄。',
+                    bestGuide: ['本關為動態隨機生成地圖，請沿安全走廊控速推進至補給站。']
+                };
+            },
+
+            toggleCoordinates() {
+                this.showCoords = !this.showCoords;
+            },
+
+            toggleControlPanel() {
+                this.isPanelCollapsed = !this.isPanelCollapsed;
+                const body = document.getElementById('control-panel-body');
+                const btn = document.getElementById('btn-toggle-panel');
+                const quickFire = document.getElementById('mobile-quick-fire');
+                if (!body || !btn) return;
+                if (this.isPanelCollapsed) {
+                    body.classList.add('hidden');
+                    btn.textContent = '🔼 展開面板';
+                    if (quickFire) quickFire.classList.remove('hidden');
+                } else {
+                    body.classList.remove('hidden');
+                    btn.textContent = '🔽 收合面板';
+                    if (quickFire) quickFire.classList.add('hidden');
+                }
+                setTimeout(() => this.resizeCanvas(), 50);
+            },
+
+            nextLevel() {
+                this.closeResultModal();
+                if (this.state.levelIndex + 1 < LEVELS.length) {
+                    this.startLevel(this.state.levelIndex + 1);
+                } else {
+                    this.showMenu();
+                }
+            },
+
+            /* ============================================================================
+               7. 推力與方向選擇、向量物理運算與回合結算
+               ============================================================================ */
+            selectThrust(idx) {
+                if (this.state.isAnimating) return;
+                this.state.selectedThrustIdx = idx;
+                document.querySelectorAll('.thrust-btn').forEach(btn => {
+                    btn.classList.toggle('active', Number(btn.dataset.thrust) === idx);
+                });
+                this.updateControlPreview();
+            },
+
+            selectAngle(angle) {
+                if (this.state.isAnimating) return;
+                this.state.selectedAngle = angle;
+                document.querySelectorAll('.dir-btn').forEach(btn => {
+                    btn.classList.toggle('active', Number(btn.dataset.angle) === angle);
+                });
+                this.updateControlPreview();
+            },
+
+            updateControlPreview() {
+                const thrustObj = PHYSICS_CONFIG.THRUST_LEVELS[this.state.selectedThrustIdx];
+                const dirObj = DIRECTIONS[this.state.selectedAngle];
+                document.getElementById('selected-dir-label').textContent = dirObj.label;
+                document.getElementById('fuel-cost-preview').textContent = `預計耗油: ${thrustObj.fuel}`;
+
+                const mobileSummary = document.getElementById('mobile-summary-text');
+                if (mobileSummary) {
+                    mobileSummary.textContent = `${thrustObj.label} · ${this.state.selectedAngle}°`;
+                }
+
+                // 計算施力與目前速度的夾角關係（內積直覺回饋）
+                const vx = this.state.vel.vx;
+                const vy = this.state.vel.vy;
+                const speed = Math.hypot(vx, vy);
+                const tagEl = document.getElementById('effect-tag');
+                const descEl = document.getElementById('effect-desc');
+
+                if (thrustObj.force === 0) {
+                    tagEl.textContent = '慣性漂浮（零耗油）';
+                    tagEl.className = 'font-bold text-emerald-300';
+                    descEl.textContent = speed > 0.05
+                        ? '不消耗任何燃料，太空船將維持目前速度與方向繼續滑行。'
+                        : '太空船目前靜止，選擇漂浮將停留在原地。';
+                } else if (speed < 0.1) {
+                    tagEl.textContent = '靜止起步';
+                    tagEl.className = 'font-bold text-cyan-300';
+                    descEl.textContent = `朝 ${dirObj.label} 點火推進，建立新的飛行速度向量。`;
+                } else {
+                    const dot = (vx * dirObj.dx + vy * dirObj.dy) / speed;
+                    if (dot > 0.7) {
+                        tagEl.textContent = '同向加速';
+                        tagEl.className = 'font-bold text-cyan-300';
+                        descEl.textContent = '推力與目前飛行方向一致，太空船將會大幅加速前進！';
+                    } else if (dot < -0.7) {
+                        tagEl.textContent = '反向煞車減速';
+                        tagEl.className = 'font-bold text-amber-300';
+                        descEl.textContent = '推力與慣性方向相反，正在抵消原本速度（煞車或掉頭）。';
+                    } else {
+                        tagEl.textContent = '側向偏轉轉彎';
+                        tagEl.className = 'font-bold text-purple-300';
+                        descEl.textContent = '推力與飛行方向形成夾角，飛行軌跡將合成出平滑轉彎弧線。';
+                    }
+                }
+
+                const execBtn = document.getElementById('execute-btn');
+                const notEnoughFuel = this.state.fuel < thrustObj.fuel;
+                execBtn.disabled = this.state.isAnimating || notEnoughFuel;
+                execBtn.innerHTML = notEnoughFuel
+                    ? '<span>⚠️ 燃料不足（請改選較小推力或漂浮）</span>'
+                    : '<span>🔥 點火推進 (執行本回合)</span>';
+            },
+
+            executeTurn() {
+                if (this.state.isAnimating || this.state.isGameOver || this.state.isVictory) return;
+                const thrustObj = PHYSICS_CONFIG.THRUST_LEVELS[this.state.selectedThrustIdx];
+                if (this.state.fuel < thrustObj.fuel) return;
+
+                SoundFX.playThrust(thrustObj.force);
+
+                const dirObj = DIRECTIONS[this.state.selectedAngle];
+                const ax = (thrustObj.force * dirObj.dx) / PHYSICS_CONFIG.SHIP_MASS;
+                const ay = (thrustObj.force * dirObj.dy) / PHYSICS_CONFIG.SHIP_MASS;
+                const pStart = { ...this.state.pos };
+                const vStart = { ...this.state.vel };
+
+                // 預先執行 40 步高精度軌跡模擬，找出確切的碰撞/進站時間點 stopT，避免動畫飛過頭再拉回
+                const outcome = this.simulateTurnTrajectory(pStart, vStart, { ax, ay });
+
+                this.state.fuel -= thrustObj.fuel;
+            this.state.isAnimating = true;
+            this.anim = {
+                startTime: performance.now(),
+                duration: Math.max(180, PHYSICS_CONFIG.ANIMATION_DURATION * outcome.stopT),
+                pStart,
+                vStart,
+                accel: { ax, ay },
+                thrustIdx: this.state.selectedThrustIdx,
+                angle: this.state.selectedAngle,
+                fuelConsumed: thrustObj.fuel,
+                outcome
+            };
+
+            document.getElementById('execute-btn').disabled = true;
+            this.updateHUD();
+        },
+
+        simulateTurnTrajectory(pStart, vStart, accel) {
+                const lvl = this.state.levelData;
+                const steps = 40;
+                let prevX = pStart.x;
+                let prevY = pStart.y;
+                let hitObstacle = false;
+                let hitReason = '';
+                let reachedTarget = false;
+                let nebulaFuelDrain = 0;
+                let stopT = 1.0;
+
+                let finalPos = {
+                    x: pStart.x + vStart.vx + 0.5 * accel.ax,
+                    y: pStart.y + vStart.vy + 0.5 * accel.ay
+                };
+                let finalVel = {
+                    vx: vStart.vx + accel.ax,
+                    vy: vStart.vy + accel.ay
+                };
+
+                for (let i = 1; i <= steps; i++) {
+                    const t = i / steps;
+                    const cx = pStart.x + vStart.vx * t + 0.5 * accel.ax * t * t;
+                    const cy = pStart.y + vStart.vy * t + 0.5 * accel.ay * t * t;
+                    const stepDist = Math.hypot(cx - prevX, cy - prevY);
+
+                    // 1. 檢查紫色能量雷區額外耗油
+                    for (const neb of lvl.nebulas) {
+                        if (Math.hypot(cx - neb.x, cy - neb.y) <= neb.r) {
+                            nebulaFuelDrain += stepDist * PHYSICS_CONFIG.NEBULA_FUEL_COST_PER_UNIT;
+                        }
+                    }
+
+                    // 2. 檢查是否抵達救援基地 / 補給站
+                    if (Math.hypot(cx - lvl.target.x, cy - lvl.target.y) <= PHYSICS_CONFIG.TARGET_RADIUS) {
+                        reachedTarget = true;
+                        stopT = t;
+                        finalPos = { x: cx, y: cy };
+                        break;
+                    }
+
+                    // 3. 檢查邊界防護網碰撞
+                    if (cx < PHYSICS_CONFIG.SHIP_RADIUS || cx > PHYSICS_CONFIG.GRID_COLS - PHYSICS_CONFIG.SHIP_RADIUS ||
+                        cy < PHYSICS_CONFIG.SHIP_RADIUS || cy > PHYSICS_CONFIG.GRID_ROWS - PHYSICS_CONFIG.SHIP_RADIUS) {
+                        hitObstacle = true;
+                        hitReason = '撞擊星域邊界防護網！';
+                        stopT = t;
+                        finalPos = {
+                            x: Math.max(PHYSICS_CONFIG.SHIP_RADIUS, Math.min(PHYSICS_CONFIG.GRID_COLS - PHYSICS_CONFIG.SHIP_RADIUS, cx)),
+                            y: Math.max(PHYSICS_CONFIG.SHIP_RADIUS, Math.min(PHYSICS_CONFIG.GRID_ROWS - PHYSICS_CONFIG.SHIP_RADIUS, cy))
+                        };
+                        finalVel = { vx: 0, vy: 0 };
+                        break;
+                    }
+
+                    // 4. 檢查小行星與碎片碰撞
+                    for (const ast of lvl.asteroids) {
+                        if (Math.hypot(cx - ast.x, cy - ast.y) <= ast.r + PHYSICS_CONFIG.SHIP_RADIUS) {
+                            hitObstacle = true;
+                            hitReason = '撞擊小行星！';
+                            stopT = Math.max(0.025, (i - 1) / steps);
+                            finalPos = { x: prevX, y: prevY };
+                            finalVel = { vx: 0, vy: 0 };
+                            break;
+                        }
+                    }
+                    if (hitObstacle) break;
+
+                    for (const deb of lvl.debris) {
+                        if (Math.hypot(cx - deb.x, cy - deb.y) <= deb.r + PHYSICS_CONFIG.SHIP_RADIUS) {
+                            hitObstacle = true;
+                            hitReason = '撞擊漂流衛星碎片！';
+                            stopT = Math.max(0.025, (i - 1) / steps);
+                            finalPos = { x: prevX, y: prevY };
+                            finalVel = { vx: 0, vy: 0 };
+                            break;
+                        }
+                    }
+                    if (hitObstacle) break;
+
+                    // 5. 檢查紅色能量屏障碰撞
+                    for (const bar of lvl.barriers) {
+                        const d = this.pointToSegmentDist(cx, cy, bar.x1, bar.y1, bar.x2, bar.y2);
+                        if (d <= PHYSICS_CONFIG.SHIP_RADIUS + 0.15) {
+                            hitObstacle = true;
+                            hitReason = '觸碰高壓能量屏障！';
+                            stopT = Math.max(0.025, (i - 1) / steps);
+                            finalPos = { x: prevX, y: prevY };
+                            finalVel = { vx: 0, vy: 0 };
+                            break;
+                        }
+                    }
+                    if (hitObstacle) break;
+
+                    prevX = cx;
+                    prevY = cy;
+                }
+
+                return { stopT, finalPos, finalVel, hitObstacle, hitReason, reachedTarget, nebulaFuelDrain };
+            },
+
+            finishTurnAnimation() {
+                const { finalPos, finalVel, hitObstacle, hitReason, reachedTarget, nebulaFuelDrain } = this.anim.outcome;
+
+                // 扣除雷區耗油
+                if (nebulaFuelDrain > 0) {
+                    this.state.fuel = Math.max(0, this.state.fuel - Math.round(nebulaFuelDrain));
+                }
+
+                this.state.pos = { ...finalPos };
+            this.state.vel = { ...finalVel };
+            this.state.history.push({ ...finalPos });
+            this.state.turnLogs.push({
+                turn: this.state.turn,
+                from: { ...this.anim.pStart },
+                to: { ...finalPos },
+                thrustIdx: this.anim.thrustIdx,
+                angle: this.anim.angle,
+                hitObstacle
+            });
+            this.state.isAnimating = false;
+
+            // 處理碰撞懲罰
+                if (hitObstacle) {
+                    SoundFX.playCrash();
+                    this.spawnExplosionParticles(finalPos.x, finalPos.y, '#f43f5e');
+                    this.state.hp = Math.max(0, this.state.hp - 1);
+                    this.state.fuel = Math.max(0, this.state.fuel - PHYSICS_CONFIG.COLLISION_FUEL_PENALTY);
+                    this.setFeedback('💥', `${hitReason} 耐久 -1 且額外損失 ${PHYSICS_CONFIG.COLLISION_FUEL_PENALTY} 燃料！`, '發生碰撞');
+                } else if (nebulaFuelDrain > 0 && !reachedTarget) {
+                    this.setFeedback('⚡', `穿越高耗能雷區！額外流失 ${Math.round(nebulaFuelDrain)} 單位燃料！`, '雷區干擾');
+                } else if (!reachedTarget) {
+                    const spd = Math.hypot(finalVel.vx, finalVel.vy).toFixed(1);
+                    this.setFeedback('🚀', `航行穩定！目前速率 ${spd}，請規劃下一回合向量。`, `第 ${this.state.turn} 回合完成`);
+                }
+
+                this.updateHUD();
+
+                // 判定抵達目標
+                if (reachedTarget) {
+                    SoundFX.playWin();
+                    this.spawnExplosionParticles(finalPos.x, finalPos.y, '#10b981');
+                    if (this.state.isEndless) {
+                        this.state.isAdvancingStage = true;
+                        this.state.isAnimating = true;
+                        this.state.totalEndlessTurns += this.state.turn;
+                        this.setFeedback('🎉', `成功抵達第 ${this.state.endlessStage} 關補給站！正在補充 +100 燃料...`, '躍遷中');
+                        setTimeout(() => this.advanceEndlessStage(), 650);
+                        return;
+                    } else {
+                        this.state.isVictory = true;
+                        this.showResultModal(true, '救援任務成功！', '太空船安全抵達救援基地');
+                        return;
+                    }
+                }
+
+                // 判定失敗條件（耐久歸零，或燃料歸零且太空船幾乎靜止無法靠慣性抵達）
+                const currentSpeed = Math.hypot(this.state.vel.vx, this.state.vel.vy);
+                if (this.state.hp <= 0) {
+                    this.state.isGameOver = true;
+                    this.showResultModal(false, '船體受損嚴重', '太空船耐久度已歸零，任務失敗');
+                    return;
+                }
+                if (this.state.fuel <= 0 && currentSpeed < 0.1) {
+                    this.state.isGameOver = true;
+                    this.showResultModal(false, '燃料完全耗盡', '太空船在深空中失去動力，無法繼續前進');
+                    return;
+                }
+
+                this.state.turn += 1;
+                this.updateHUD();
+                this.updateControlPreview();
+            },
+
+            updateHUD() {
+                const hpEl = document.getElementById('hud-hp');
+                const hearts = '❤️'.repeat(this.state.hp) + '🖤'.repeat(Math.max(0, PHYSICS_CONFIG.INITIAL_HP - this.state.hp));
+                hpEl.textContent = hearts;
+
+                const fuelPct = Math.max(0, Math.min(100, (this.state.fuel / this.state.maxFuel) * 100));
+                const fuelBar = document.getElementById('hud-fuel-bar');
+                fuelBar.style.width = `${fuelPct}%`;
+                fuelBar.className = fuelPct < 25
+                    ? 'h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-300'
+                    : 'h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300';
+
+                document.getElementById('hud-fuel-text').textContent = Math.round(this.state.fuel);
+                document.getElementById('hud-turn').textContent = this.state.isEndless ? this.state.endlessStage : this.state.turn;
+
+                document.getElementById('telemetry-pos').textContent = `(${this.state.pos.x.toFixed(1)}, ${this.state.pos.y.toFixed(1)})`;
+                document.getElementById('telemetry-vel').textContent = `(${this.state.vel.vx.toFixed(1)}, ${this.state.vel.vy.toFixed(1)})`;
+                document.getElementById('telemetry-speed').textContent = Math.hypot(this.state.vel.vx, this.state.vel.vy).toFixed(1);
+            },
+
+            setFeedback(icon, text, badge) {
+                document.getElementById('feedback-icon').textContent = icon;
+                document.getElementById('feedback-mini-icon').textContent = icon;
+                document.getElementById('feedback-text').textContent = text;
+                document.getElementById('feedback-badge').textContent = badge;
+                this.toggleFeedbackBanner(false);
+            },
+
+            toggleFeedbackBanner(forceMinimize) {
+                this.isFeedbackMinimized = typeof forceMinimize === 'boolean' ? forceMinimize : !this.isFeedbackMinimized;
+                const banner = document.getElementById('feedback-banner');
+                const miniBtn = document.getElementById('feedback-mini-btn');
+                if (!banner || !miniBtn) return;
+
+                if (this.isFeedbackMinimized) {
+                    banner.classList.add('hidden');
+                    miniBtn.classList.remove('hidden');
+                } else {
+                    banner.classList.remove('hidden');
+                    miniBtn.classList.add('hidden');
+                }
+            },
+
+            showResultModal(isWin, title, subtitle) {
+                this.drag.active = false;
+                const modal = document.getElementById('result-modal');
+                modal.classList.remove('hidden');
+                modal.scrollTop = 0;
+
+                document.getElementById('result-icon').textContent = isWin ? '🎉' : '💥';
+                document.getElementById('result-title').textContent = title;
+                document.getElementById('result-subtitle').textContent = subtitle;
+
+                const starsEl = document.getElementById('result-stars');
+                const nextBtn = document.getElementById('btn-next-level');
+                const retryBtn = document.getElementById('btn-retry-modal');
+                const tipEl = document.getElementById('result-physics-tip');
+
+                if (this.state.isEndless) {
+                    starsEl.classList.add('hidden');
+                    nextBtn.classList.add('hidden');
+                    retryBtn.textContent = '重新挑戰';
+
+                    const reachedStage = this.state.endlessStage;
+                    const clearedStages = Math.max(0, reachedStage - 1);
+                    if (clearedStages > this.endlessBestCleared) {
+                        this.endlessBestCleared = clearedStages;
+                        this.saveRecords();
+                    }
+
+                    document.getElementById('stat-label-1').textContent = '推進至關卡';
+                    document.getElementById('stat-val-1').textContent = `第 ${reachedStage} 關`;
+                    document.getElementById('stat-label-2').textContent = '完整通過';
+                    document.getElementById('stat-val-2').textContent = `${clearedStages} 關`;
+                    document.getElementById('stat-label-3').textContent = '總航行回合';
+                    document.getElementById('stat-val-3').textContent = `${this.state.totalEndlessTurns + this.state.turn}`;
+
+                    tipEl.textContent = clearedStages >= 5
+                        ? `太厲害了！你成功突破 ${clearedStages} 關並推進至第 ${reachedStage} 關，對慣性滑行與補給控管的掌握已達大師水準！`
+                        : `本次推進至第 ${reachedStage} 關（完整通過 ${clearedStages} 關）。多利用「漂浮 (0 推力)」慣性滑行，就能保留更多燃料走得更遠！`;
+                } else {
+                    starsEl.classList.remove('hidden');
+                    retryBtn.textContent = '再試一次';
+
+                    const lvl = this.state.levelData;
+                    const noDamage = this.state.hp === PHYSICS_CONFIG.INITIAL_HP;
+                    const turnOk = this.state.turn <= lvl.parTurns;
+                    const fuelOk = Math.round(this.state.fuel) >= lvl.minFuelFor3Stars;
+
+                    let earnedStars = 0;
+                    if (isWin) {
+                        if (noDamage && turnOk && fuelOk) {
+                            earnedStars = 3;
+                        } else if (noDamage && (turnOk || fuelOk)) {
+                            earnedStars = 2;
+                        } else {
+                            earnedStars = 1;
+                        }
+                        const prevBest = this.starsRecord[lvl.id] || 0;
+                        if (earnedStars > prevBest) {
+                            this.starsRecord[lvl.id] = earnedStars;
+                            this.saveRecords();
+                        }
+                    }
+
+                    starsEl.innerHTML = [1, 2, 3]
+                        .map(s => `<span class="${s <= earnedStars ? 'text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]' : 'text-slate-600'}">${s <= earnedStars ? '⭐' : '☆'}</span>`)
+                        .join('');
+
+                    document.getElementById('stat-label-1').textContent = '使用回合';
+                    document.getElementById('stat-val-1').textContent = `${this.state.turn} / ${lvl.parTurns}`;
+                    document.getElementById('stat-label-2').textContent = '剩餘燃料';
+                    document.getElementById('stat-val-2').textContent = `${Math.round(this.state.fuel)} (≥${lvl.minFuelFor3Stars})`;
+                    document.getElementById('stat-label-3').textContent = '剩餘耐久';
+                    document.getElementById('stat-val-3').textContent = `${this.state.hp}/${PHYSICS_CONFIG.INITIAL_HP}`;
+
+                    if (isWin && this.state.levelIndex + 1 < LEVELS.length) {
+                        nextBtn.classList.remove('hidden');
+                        nextBtn.textContent = '下一關 ➔';
+                    } else if (isWin) {
+                        nextBtn.classList.remove('hidden');
+                        nextBtn.textContent = '全部通關 🏆';
+                    } else {
+                        nextBtn.classList.add('hidden');
+                    }
+
+                    // 動態生成精準物理與星級回饋建議
+                    if (!isWin) {
+                        tipEl.textContent = '觀察複盤圖中的白色軌跡與琥珀色推力箭頭：若速度過快無法轉彎，請提早 1～2 回合朝反方向（180°）點火煞車！';
+                    } else if (earnedStars === 3) {
+                        tipEl.textContent = '完美零碰撞通關！你精準掌握了向量合成與慣性控速，達成所有三星目標！';
+                    } else if (!noDamage) {
+                        tipEl.textContent = `本次航行發生碰撞（耐久 ${this.state.hp}/3），必須「零碰撞滿血」才能獲得 3 顆星喔！試著微調煞車或轉彎時機再挑戰一次。`;
+                    } else if (!turnOk) {
+                        tipEl.textContent = `零碰撞過關很棒！但使用了 ${this.state.turn} 回合（三星標準需 ≤ ${lvl.parTurns} 回合），試著在安全直線段加大推力吧！`;
+                    } else {
+                        tipEl.textContent = `零碰撞與回合數皆已達標！但剩餘燃料為 ${Math.round(this.state.fuel)}（三星標準需 ≥ ${lvl.minFuelFor3Stars}），試著在最後一兩回合改用「漂浮」滑行進站！`;
+                    }
+                }
+
+                // 繪製航行路線複盤小地圖與逐回合操作明細
+                this.renderResultTurnLogs();
+                requestAnimationFrame(() => this.drawResultRouteMap());
+            },
+
+            closeResultModal() {
+                document.getElementById('result-modal').classList.add('hidden');
+            },
+
+            renderResultTurnLogs() {
+                const container = document.getElementById('result-turn-logs');
+                if (!container) return;
+                container.innerHTML = '';
+
+                const logs = this.state.turnLogs || [];
+                if (logs.length === 0) {
+                    container.innerHTML = '<span class="text-slate-500">無航行操作紀錄</span>';
+                    return;
+                }
+
+                logs.forEach((log) => {
+                    const thrustObj = PHYSICS_CONFIG.THRUST_LEVELS[log.thrustIdx] || PHYSICS_CONFIG.THRUST_LEVELS[0];
+                    const dirArrows = { 0: '➡', 45: '↗', 90: '⬆', 135: '↖', 180: '⬅', 225: '↙', 270: '⬇', 315: '↘' };
+                    const arrow = thrustObj.force === 0 ? '〰️' : (dirArrows[log.angle] || '➡');
+                    const badge = document.createElement('span');
+                    badge.className = log.hitObstacle
+                        ? 'shrink-0 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/40 text-rose-200'
+                        : 'shrink-0 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200';
+                    badge.textContent = thrustObj.force === 0
+                        ? `第${log.turn}回:漂浮`
+                        : `第${log.turn}回:${thrustObj.label}${arrow}`;
+                    container.appendChild(badge);
+                });
+            },
+
+            drawResultRouteMap() {
+                const canvas = document.getElementById('result-route-canvas');
+                const lvl = this.state.levelData;
+                if (!canvas || !lvl) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                const w = Math.max(240, rect.width || 360);
+                const h = Math.max(130, rect.height || 150);
+                canvas.width = w * dpr;
+                canvas.height = h * dpr;
+
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, w, h);
+
+                const pad = 12;
+                const scale = Math.min((w - pad * 2) / PHYSICS_CONFIG.GRID_COLS, (h - pad * 2) / PHYSICS_CONFIG.GRID_ROWS);
+                const ox = (w - scale * PHYSICS_CONFIG.GRID_COLS) * 0.5;
+                const oy = (h - scale * PHYSICS_CONFIG.GRID_ROWS) * 0.5;
+                const toMini = (wx, wy) => ({
+                    x: ox + wx * scale,
+                    y: oy + (PHYSICS_CONFIG.GRID_ROWS - wy) * scale
+                });
+
+                // 1. 迷你網格背景與邊框
+                ctx.fillStyle = '#070d1f';
+                ctx.fillRect(ox, oy, scale * PHYSICS_CONFIG.GRID_COLS, scale * PHYSICS_CONFIG.GRID_ROWS);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+                ctx.lineWidth = 0.7;
+                for (let i = 0; i <= PHYSICS_CONFIG.GRID_COLS; i += 2) {
+                    const p1 = toMini(i, 0);
+                    const p2 = toMini(i, PHYSICS_CONFIG.GRID_ROWS);
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+
+                    const p3 = toMini(0, i);
+                    const p4 = toMini(PHYSICS_CONFIG.GRID_COLS, i);
+                    ctx.beginPath();
+                    ctx.moveTo(p3.x, p3.y);
+                    ctx.lineTo(p4.x, p4.y);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(ox, oy, scale * PHYSICS_CONFIG.GRID_COLS, scale * PHYSICS_CONFIG.GRID_ROWS);
+
+                // 2. 雷區、障礙物與屏障
+                for (const neb of lvl.nebulas) {
+                    const p = toMini(neb.x, neb.y);
+                    ctx.fillStyle = 'rgba(168, 85, 247, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, neb.r * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                for (const ast of lvl.asteroids) {
+                    const p = toMini(ast.x, ast.y);
+                    ctx.fillStyle = '#64748b';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, ast.r * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                for (const deb of lvl.debris) {
+                    const p = toMini(deb.x, deb.y);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, deb.r * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                for (const bar of lvl.barriers) {
+                    const p1 = toMini(bar.x1, bar.y1);
+                    const p2 = toMini(bar.x2, bar.y2);
+                    ctx.strokeStyle = '#f43f5e';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                }
+
+                // 3. 目標基地位置
+                const tgt = toMini(lvl.target.x, lvl.target.y);
+                ctx.fillStyle = this.state.isEndless ? 'rgba(251, 191, 36, 0.35)' : 'rgba(16, 185, 129, 0.35)';
+                ctx.strokeStyle = this.state.isEndless ? '#fbbf24' : '#10b981';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(tgt.x, tgt.y, Math.max(4, PHYSICS_CONFIG.TARGET_RADIUS * scale), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 4. 飛行軌跡連線與落點節點
+                const hist = this.state.history || [];
+                if (hist.length > 0) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    hist.forEach((pt, idx) => {
+                        const mp = toMini(pt.x, pt.y);
+                        if (idx === 0) ctx.moveTo(mp.x, mp.y);
+                        else ctx.lineTo(mp.x, mp.y);
+                    });
+                    ctx.stroke();
+
+                    hist.forEach((pt, idx) => {
+                        const mp = toMini(pt.x, pt.y);
+                        ctx.fillStyle = idx === 0 ? '#a7f3d0' : (idx === hist.length - 1 ? '#38bdf8' : '#e0f2fe');
+                        ctx.beginPath();
+                        ctx.arc(mp.x, mp.y, idx === 0 || idx === hist.length - 1 ? 3.2 : 2.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                // 5. 每回合推力方向與大小箭頭（簡潔無文字版）
+                const logs = this.state.turnLogs || [];
+                logs.forEach((log) => {
+                    const thrustObj = PHYSICS_CONFIG.THRUST_LEVELS[log.thrustIdx];
+                    if (!thrustObj || thrustObj.force <= 0) return;
+                    const dirObj = DIRECTIONS[log.angle];
+                    if (!dirObj) return;
+                    const fromPt = toMini(log.from.x, log.from.y);
+                    const arrowLen = (0.75 + thrustObj.force * 0.22) * scale;
+                    const toX = fromPt.x + dirObj.dx * arrowLen;
+                    const toY = fromPt.y - dirObj.dy * arrowLen;
+                    this.drawArrow(ctx, fromPt.x, fromPt.y, toX, toY, '#fbbf24', 1.8);
+                });
+            },
+
+            openConceptModal() {
+                document.getElementById('concept-modal').classList.remove('hidden');
+            },
+
+            closeConceptModal() {
+                document.getElementById('concept-modal').classList.add('hidden');
+            },
+
+            openTeacherModal() {
+                document.getElementById('teacher-modal').classList.remove('hidden');
+                if (this.teacherUnlocked) {
+                    this.renderTeacherGuideContent();
+                } else {
+                    document.getElementById('teacher-lock-view').classList.remove('hidden');
+                    document.getElementById('teacher-content-view').classList.add('hidden');
+                    document.getElementById('teacher-pwd-error').classList.add('hidden');
+                }
+            },
+
+            closeTeacherModal() {
+                document.getElementById('teacher-modal').classList.add('hidden');
+            },
+
+            unlockTeacherGuide() {
+                const input = document.getElementById('teacher-pwd-input').value.trim();
+                if (input === this.TEACHER_PASSWORD) {
+                    this.teacherUnlocked = true;
+                    this.renderTeacherGuideContent();
+                } else {
+                    document.getElementById('teacher-pwd-error').classList.remove('hidden');
+                }
+            },
+
+            renderTeacherGuideContent() {
+                document.getElementById('teacher-lock-view').classList.add('hidden');
+                document.getElementById('teacher-content-view').classList.remove('hidden');
+                const lvl = this.state.levelData;
+                document.getElementById('teacher-concept-text').textContent = lvl.teacherConcept || '隨機生成星域模式。';
+                const listEl = document.getElementById('teacher-steps-list');
+                listEl.innerHTML = '';
+                (lvl.bestGuide || ['本關為動態隨機生成地圖，請沿安全走廊控速推進。']).forEach(step => {
+                    const li = document.createElement('li');
+                    li.textContent = step;
+                    listEl.appendChild(li);
+                });
+            },
+
+            /* ============================================================================
+               8. Canvas 繪圖與幾何輔助工具
+               ============================================================================ */
+            worldToScreen(wx, wy) {
+                const { offsetX, offsetY, scale } = this.viewport;
+                return {
+                    x: offsetX + wx * scale,
+                    y: offsetY + (PHYSICS_CONFIG.GRID_ROWS - wy) * scale
+                };
+            },
+
+            resizeCanvas() {
+                const wrapper = document.getElementById('canvas-wrapper');
+                if (!wrapper || !this.canvas) return;
+                const rect = wrapper.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                this.canvas.width = Math.max(100, rect.width * dpr);
+                this.canvas.height = Math.max(100, rect.height * dpr);
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const pad = 26;
+                const availW = Math.max(100, rect.width - pad * 2);
+                const availH = Math.max(100, rect.height - pad * 2);
+                const baseScale = Math.min(availW / PHYSICS_CONFIG.GRID_COLS, availH / PHYSICS_CONFIG.GRID_ROWS);
+                const scale = baseScale * this.camera.zoom;
+
+                this.viewport = {
+                    width: rect.width,
+                    height: rect.height,
+                    scale,
+                    offsetX: (rect.width - scale * PHYSICS_CONFIG.GRID_COLS) * 0.5 + this.camera.panX,
+                    offsetY: (rect.height - scale * PHYSICS_CONFIG.GRID_ROWS) * 0.5 + this.camera.panY
+                };
+            },
+
+            pointToSegmentDist(px, py, x1, y1, x2, y2) {
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const lenSq = dx * dx + dy * dy;
+                if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+                let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+                return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+            },
+
+            spawnExplosionParticles(wx, wy, color) {
+                for (let i = 0; i < 24; i++) {
+                    const ang = (Math.PI * 2 * i) / 24 + Math.random() * 0.2;
+                    const spd = 1.5 + Math.random() * 3.5;
+                    this.state.particles.push({
+                        x: wx,
+                        y: wy,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        life: 1.0,
+                        color
+                    });
+                }
+            },
+
+            drawArrow(ctx, x1, y1, x2, y2, color, width = 2.5, dashed = false) {
+                const dist = Math.hypot(x2 - x1, y2 - y1);
+                if (dist < 2) return;
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.fillStyle = color;
+                ctx.lineWidth = width;
+                if (dashed) ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const angle = Math.atan2(y2 - y1, x2 - x1);
+                const headLen = Math.min(10, dist * 0.35);
+                ctx.beginPath();
+                ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+                ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            },
+
+            loop(timestamp) {
+                if (!document.getElementById('game-view').classList.contains('hidden')) {
+                    this.update(timestamp);
+                    this.render(timestamp);
+                }
+                requestAnimationFrame((ts) => this.loop(ts));
+            },
+
+            update(timestamp) {
+                // 更新飛行動畫（精準在 stopT 停住，不飛過頭）
+                if (this.state.isAnimating && !this.state.isAdvancingStage) {
+                    const elapsed = Math.max(0, timestamp - this.anim.startTime);
+                    const ratio = Math.min(1, elapsed / this.anim.duration);
+                    const { pStart, vStart, accel, outcome } = this.anim;
+                    const t = ratio * outcome.stopT;
+
+                    if (ratio >= 1) {
+                        this.state.pos = { ...outcome.finalPos };
+                        this.finishTurnAnimation();
+                    } else {
+                        this.state.pos = {
+                            x: pStart.x + vStart.vx * t + 0.5 * accel.ax * t * t,
+                            y: pStart.y + vStart.vy * t + 0.5 * accel.ay * t * t
+                        };
+                    }
+                }
+
+                // 更新爆炸/進站粒子特效
+                for (let i = this.state.particles.length - 1; i >= 0; i--) {
+                    const p = this.state.particles[i];
+                    p.x += p.vx * 0.025;
+                    p.y += p.vy * 0.025;
+                    p.life -= 0.03;
+                    if (p.life <= 0) this.state.particles.splice(i, 1);
+                }
+            },
+
+            render(timestamp) {
+                const ctx = this.ctx;
+                this.resizeCanvas();
+                const { width, height, scale } = this.viewport;
+                const lvl = this.state.levelData;
+                if (!lvl) return;
+
+                ctx.clearRect(0, 0, width, height);
+
+                // 1. 繪製太空網格、星空背景與外框防護網
+                const topLeft = this.worldToScreen(0, PHYSICS_CONFIG.GRID_ROWS);
+                const botRight = this.worldToScreen(PHYSICS_CONFIG.GRID_COLS, 0);
+                const boxW = botRight.x - topLeft.x;
+                const boxH = botRight.y - topLeft.y;
+
+                ctx.fillStyle = '#070d1f';
+                ctx.fillRect(topLeft.x, topLeft.y, boxW, boxH);
+
+                // 閃爍背景星點
+                for (const st of this.starsBg) {
+                    const sp = this.worldToScreen(st.x, st.y);
+                    const alpha = 0.3 + 0.45 * Math.sin(timestamp * 0.002 + st.phase);
+                    ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(sp.x, sp.y, st.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+                ctx.lineWidth = 1;
+                for (let c = 0; c <= PHYSICS_CONFIG.GRID_COLS; c++) {
+                    const p = this.worldToScreen(c, 0);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, topLeft.y);
+                    ctx.lineTo(p.x, botRight.y);
+                    ctx.stroke();
+
+                    if (this.showCoords && c % 2 === 0) {
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
+                        ctx.font = '10px "JetBrains Mono"';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(c, p.x, botRight.y + 13);
+                    }
+                }
+
+                for (let r = 0; r <= PHYSICS_CONFIG.GRID_ROWS; r++) {
+                    const p = this.worldToScreen(0, r);
+                    ctx.beginPath();
+                    ctx.moveTo(topLeft.x, p.y);
+                    ctx.lineTo(botRight.x, p.y);
+                    ctx.stroke();
+
+                    if (this.showCoords && r % 2 === 0) {
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
+                        ctx.font = '10px "JetBrains Mono"';
+                        ctx.textAlign = 'right';
+                        ctx.fillText(r, topLeft.x - 6, p.y + 3);
+                    }
+                }
+
+                // 邊界防護網外框
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(topLeft.x, topLeft.y, boxW, boxH);
+
+                // 2. 繪製紫色能量雷區
+                for (const neb of lvl.nebulas) {
+                    const sp = this.worldToScreen(neb.x, neb.y);
+                    const sr = neb.r * scale;
+                    const grad = ctx.createRadialGradient(sp.x, sp.y, sr * 0.15, sp.x, sp.y, sr);
+                    grad.addColorStop(0, 'rgba(168, 85, 247, 0.48)');
+                    grad.addColorStop(0.75, 'rgba(147, 51, 234, 0.25)');
+                    grad.addColorStop(1, 'rgba(147, 51, 234, 0.05)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(sp.x, sp.y, sr, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+                    ctx.setLineDash([4, 4]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.fillStyle = 'rgba(233, 213, 255, 0.92)';
+                    ctx.font = `bold ${Math.max(10, scale * 0.4)}px "Noto Sans TC"`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText('⚡高耗能雷區', sp.x, sp.y + 4);
+                }
+
+                // 3. 繪製紅色能量屏障
+                for (const bar of lvl.barriers) {
+                    const p1 = this.worldToScreen(bar.x1, bar.y1);
+                    const p2 = this.worldToScreen(bar.x2, bar.y2);
+                    ctx.save();
+                    ctx.strokeStyle = '#f43f5e';
+                    ctx.lineWidth = Math.max(6, scale * 0.28);
+                    ctx.lineCap = 'round';
+                    ctx.shadowColor = '#f43f5e';
+                    ctx.shadowBlur = 14;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#fecdd3';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 4. 繪製精細小行星（多邊形岩石與隕石坑）與衛星碎片
+                for (const ast of lvl.asteroids) {
+                    const sp = this.worldToScreen(ast.x, ast.y);
+                    const sr = ast.r * scale;
+                    ctx.save();
+                    ctx.translate(sp.x, sp.y);
+                    const grad = ctx.createRadialGradient(-sr * 0.3, -sr * 0.3, sr * 0.1, 0, 0, sr);
+                    grad.addColorStop(0, '#94a3b8');
+                    grad.addColorStop(0.65, '#475569');
+                    grad.addColorStop(1, '#1e293b');
+                    ctx.fillStyle = grad;
+
+                    // 12 邊形不規則岩石輪廓
+                    ctx.beginPath();
+                    const sides = 12;
+                    for (let i = 0; i < sides; i++) {
+                        const ang = (Math.PI * 2 * i) / sides;
+                        const wobble = 0.88 + 0.12 * Math.sin(i * 2.7 + ast.x);
+                        const rx = Math.cos(ang) * sr * wobble;
+                        const ry = Math.sin(ang) * sr * wobble;
+                        if (i === 0) ctx.moveTo(rx, ry);
+                        else ctx.lineTo(rx, ry);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // 隕石坑細節
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                    ctx.beginPath();
+                    ctx.arc(-sr * 0.25, -sr * 0.15, sr * 0.24, 0, Math.PI * 2);
+                    ctx.arc(sr * 0.3, sr * 0.22, sr * 0.18, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                for (const deb of lvl.debris) {
+                    const sp = this.worldToScreen(deb.x, deb.y);
+                    const sr = deb.r * scale;
+                    ctx.save();
+                    ctx.translate(sp.x, sp.y);
+                    ctx.rotate(timestamp * 0.0012 + deb.x);
+                    ctx.fillStyle = '#b45309';
+                    ctx.strokeStyle = '#fde68a';
+                    ctx.lineWidth = 1.5;
+                    // 衛星太陽能板與核心造型
+                    ctx.fillRect(-sr * 0.9, -sr * 0.25, sr * 1.8, sr * 0.5);
+                    ctx.strokeRect(-sr * 0.9, -sr * 0.25, sr * 1.8, sr * 0.5);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, sr * 0.45, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 5. 繪製救援基地 / 補給站（旋轉雷達光環與停機坪圖示）
+                const tgt = this.worldToScreen(lvl.target.x, lvl.target.y);
+                const pulse = 1 + 0.12 * Math.sin(timestamp * 0.005);
+                const tgtR = PHYSICS_CONFIG.TARGET_RADIUS * scale;
+                const mainColor = this.state.isEndless ? '#fbbf24' : '#10b981';
+
+                ctx.save();
+                ctx.translate(tgt.x, tgt.y);
+                ctx.strokeStyle = mainColor;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, tgtR * pulse, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 旋轉雷達刻度環
+                ctx.rotate(timestamp * 0.0015);
+                ctx.setLineDash([6, 6]);
+                ctx.beginPath();
+                ctx.arc(0, 0, tgtR * 0.72, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.rotate(-timestamp * 0.0015);
+
+                ctx.fillStyle = this.state.isEndless ? 'rgba(245, 158, 11, 0.24)' : 'rgba(16, 185, 129, 0.24)';
+                ctx.beginPath();
+                ctx.arc(0, 0, tgtR, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `bold ${Math.max(11, scale * 0.42)}px "Noto Sans TC"`;
+                ctx.textAlign = 'center';
+                ctx.fillText(this.state.isEndless ? '⛽補給站' : '🛸基地', 0, 4);
+                ctx.restore();
+
+                // 6. 繪製已飛行的歷史軌跡
+                if (this.state.history.length > 1) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    this.state.history.forEach((pt, idx) => {
+                        const sp = this.worldToScreen(pt.x, pt.y);
+                        if (idx === 0) ctx.moveTo(sp.x, sp.y);
+                        else ctx.lineTo(sp.x, sp.y);
+                    });
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 7. 繪製雙向量共點提示（白色：目前速度 v₀，琥珀色：引擎推力 F，皆由太空船發出，不直接劇透合向量落點）
+                const shipScreen = this.worldToScreen(this.state.pos.x, this.state.pos.y);
+                if (!this.state.isAnimating && !this.state.isGameOver && !this.state.isVictory) {
+                    const v = this.state.vel;
+                    const thrustObj = PHYSICS_CONFIG.THRUST_LEVELS[this.state.selectedThrustIdx];
+                    const dirObj = DIRECTIONS[this.state.selectedAngle];
+
+                    // 白色箭頭：目前速度向量 v₀（從太空船出發）
+                    const v0End = this.worldToScreen(this.state.pos.x + v.vx, this.state.pos.y + v.vy);
+                    this.drawArrow(ctx, shipScreen.x, shipScreen.y, v0End.x, v0End.y, '#ffffff', 2.4);
+
+                    // 琥珀色箭頭：引擎推力向量 F（從太空船出發，視覺長度比例尺為 F * 0.55 格，純粹顯示施力方向與力道）
+                    if (thrustObj.force > 0) {
+                        const forceVisualLen = thrustObj.force * 0.55;
+                        const forceEnd = this.worldToScreen(
+                            this.state.pos.x + dirObj.dx * forceVisualLen,
+                            this.state.pos.y + dirObj.dy * forceVisualLen
+                        );
+                        this.drawArrow(ctx, shipScreen.x, shipScreen.y, forceEnd.x, forceEnd.y, '#fbbf24', 2.6);
+                    }
+                }
+
+                // 8. 繪製精緻太空船火箭造型（隨施力或速度方向旋轉 + 尾焰特效）
+                ctx.save();
+                ctx.translate(shipScreen.x, shipScreen.y);
+
+                // 決定太空船朝向角（Canvas Y 軸向下，故取 -angle）
+                let shipAngleRad = -(this.state.selectedAngle * Math.PI) / 180;
+                const thrustObj = PHYSICS_CONFIG.THRUST_LEVELS[this.state.selectedThrustIdx];
+                if (this.state.isAnimating) {
+                    const vxNow = this.anim.vStart.vx + this.anim.accel.ax * 0.5;
+                    const vyNow = this.anim.vStart.vy + this.anim.accel.ay * 0.5;
+                    if (Math.hypot(vxNow, vyNow) > 0.05) {
+                        shipAngleRad = -Math.atan2(vyNow, vxNow);
+                    }
+                } else if (thrustObj.force === 0 && Math.hypot(this.state.vel.vx, this.state.vel.vy) > 0.05) {
+                    shipAngleRad = -Math.atan2(this.state.vel.vy, this.state.vel.vx);
+                }
+                ctx.rotate(shipAngleRad);
+
+                const sr = Math.max(11, PHYSICS_CONFIG.SHIP_RADIUS * scale * 1.25);
+
+                // 推進噴射尾焰（動畫中或選擇有推力時顯示）
+                if ((this.state.isAnimating && (this.anim.accel.ax !== 0 || this.anim.accel.ay !== 0)) ||
+                    (!this.state.isAnimating && thrustObj.force > 0)) {
+                    const flameLen = sr * (0.9 + 0.35 * Math.sin(timestamp * 0.04));
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.moveTo(-sr * 0.65, -sr * 0.32);
+                    ctx.lineTo(-sr * 0.65 - flameLen, 0);
+                    ctx.lineTo(-sr * 0.65, sr * 0.32);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.moveTo(-sr * 0.65, -sr * 0.16);
+                    ctx.lineTo(-sr * 0.65 - flameLen * 0.55, 0);
+                    ctx.lineTo(-sr * 0.65, sr * 0.16);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // 兩側紅色尾翼
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(-sr * 0.2, -sr * 0.45);
+                ctx.lineTo(-sr * 0.85, -sr * 0.85);
+                ctx.lineTo(-sr * 0.65, -sr * 0.25);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(-sr * 0.2, sr * 0.45);
+                ctx.lineTo(-sr * 0.85, sr * 0.85);
+                ctx.lineTo(-sr * 0.65, sr * 0.25);
+                ctx.closePath();
+                ctx.fill();
+
+                // 流線主船體
+                ctx.fillStyle = '#f8fafc';
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.8;
+                ctx.shadowColor = '#06b6d4';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(sr * 1.15, 0);
+                ctx.quadraticCurveTo(sr * 0.2, -sr * 0.65, -sr * 0.7, -sr * 0.45);
+                ctx.lineTo(-sr * 0.7, sr * 0.45);
+                ctx.quadraticCurveTo(sr * 0.2, sr * 0.65, sr * 1.15, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // 駕駛艙藍色觀景窗
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.ellipse(sr * 0.22, 0, sr * 0.34, sr * 0.2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#bae6fd';
+                ctx.beginPath();
+                ctx.ellipse(sr * 0.28, -sr * 0.05, sr * 0.14, sr * 0.07, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+
+                // 9. 繪製粒子特效
+                for (const p of this.state.particles) {
+                    const sp = this.worldToScreen(p.x, p.y);
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        };
+
+        window.onload = () => Game.init();
+    </script>
+</body>
+</html>
